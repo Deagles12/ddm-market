@@ -9,3 +9,4 @@
 - The bundled editor and regular market do not require CF or VPP. Server and clients must use the same PBO protocol version.
 - Restyled the Market and Editor in black and white, with a 256×128 icon atlas, compact item metrics, pointer hints, and a green Buy label only while hovered.
 - The selected item's catalog facts come from the installed game configuration. Current ammunition, condition, quantity and liquid are displayed only when the matching item is in the player's hands; market price, stock and demand come from the server snapshot.
+- Rebuilt the Market menu as a compact graphite layout with a category rail, two-column product cards, automatic selected-item preview, and separate inventory and basket actions. The shared atlas supplies fine borders and control states.

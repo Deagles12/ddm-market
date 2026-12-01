@@ -194,5 +194,65 @@ ImageSetClass {
    Size 8 8
    Flags 0
   }
+  ImageSetDefClass edge_normal {
+   Name "edge_normal"
+   Pos 165 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_normal {
+   Name "fill_normal"
+   Pos 165 121
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_hover {
+   Name "edge_hover"
+   Pos 181 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_hover {
+   Name "fill_hover"
+   Pos 181 121
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_active {
+   Name "edge_active"
+   Pos 197 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_active {
+   Name "fill_active"
+   Pos 197 121
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_disabled {
+   Name "edge_disabled"
+   Pos 213 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_disabled {
+   Name "fill_disabled"
+   Pos 213 121
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_panel {
+   Name "edge_panel"
+   Pos 229 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_panel {
+   Name "fill_panel"
+   Pos 229 121
+   Size 1 1
+   Flags 0
+  }
  }
 }
