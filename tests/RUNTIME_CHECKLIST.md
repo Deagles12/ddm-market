@@ -45,3 +45,24 @@
 - Crash during cart delivery, before and after ledger commit, and before journal cleanup. Verify marker and reconcile inventory; do not mechanically retry or remove journal.
 - Search, page, close or timeout clears basket; no retry after lost response. Verify UI clipping at multiple resolutions and cart estimate equals actual server total on complete checkout.
 - Compare one eight-unit batch versus eight single operations; measure I/O latency, frame times, RPC load. No confirmed performance advantage until measured.
+
+## Розширені сценарії ринку
+
+- Увімкнути опції окремо і разом. Звірити загальну вартість інвентарю, кількість придатного луту та захист предмета в руках, екіпірованого, пошкодженого або з вмістом.
+- Перевірити, що сортування застосовується на двох сторінках і в режимі Inventory. Порівняти виручку на комірку для предметів різного розміру.
+- Позначити обране, перезапустити клієнт, відкрити меню, перевірити збереження позначки. Перевірити кнопку Favorites на поточній сторінці.
+- Звірити суму кошика після переходу між сторінками та пошуками. Перевірити часткову доставку і відхилений checkout зі збереженням недоставлених позицій.
+- Продати предмет активного замовлення. Звірити зміну запасу, балансу з бонусом, внеску й прогресу в одному записі Ledger. Перевірити на другому клієнті та після рестарту.
+- Зміну ціни зафіксувати у двох пробах. Перевірити напрям та порядок записів у картці товару.
+
+## Market Editor runtime acceptance
+
+- In a clean client profile, rebind F7 once in DayZ Controls and verify both keys open the menu as configured.
+- Connect with an unlisted Steam account and verify the editor shows Access denied and does not show trader data.
+- Connect with an allowed account. Capture a trader position and facing, then walk away before confirming. Confirm and verify the NPC uses the recorded position and facing.
+- Remain within 3 m past the ten-second mark, then leave. Verify the trader only appears when the space is clear. Repeat with a second player blocking the spot, then with cancel, disconnect and timeout.
+- Create male and female traders with valid outfits. Check both models and Trade actions on a second client, and try to remove clothing, interact with cargo or damage the trader.
+- Move a trader, duplicate its configuration, and verify the underlying stock and balance remain shared. Check that deleting requires confirmation and the deleted record stays inactive after restart.
+- Add an eligible item from hands and by classname. Verify a new item appears in Items.json and ledger with the requested stock and the held item remains untouched.
+- Apply individual, category and all-catalog rules. Verify purchase-only and sale-only offers, price bounds, unchanged existing stock, and stale quote rejection at the edited trader.
+- Lock or deny writes to the selected trader file in an isolated profile. Verify the editor reports failure and the existing working configuration remains active.

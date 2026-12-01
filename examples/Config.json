@@ -1,5 +1,5 @@
 {
-  "Version": 4,
+  "Version": 5,
   "Enabled": false,
   "Position": [
     0,
@@ -46,5 +46,14 @@
       "Category": "Tools"
     }
   ],
-  "Zones": []
+  "Zones": [],
+  "SmartInventory": false,
+  "CommunityOrders": false,
+  "MarketIntelligence": false,
+  "HistoryIntervalMinutes": 60,
+  "OrderIntervalMinutes": 360,
+  "OrderRewardPerItem": 5,
+  "OrderTarget": 10,
+  "ProtectedClasses": [],
+  "Favorites": true
 }
