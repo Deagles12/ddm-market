@@ -10,6 +10,12 @@ modded class MissionGameplay {
   UAInput key = GetUApi().GetInputByName("UADDMOpenMarket");
   PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
   if (!p) return;
+  UAInput editorKey = GetUApi().GetInputByName("UADDMOpenEditor");
+  if (editorKey && editorKey.LocalPress() && !GetGame().GetUIManager().GetMenu() && p.IsAlive() && !p.IsUnconscious()) {
+   DDMEditorMenu editor = new DDMEditorMenu();
+   GetGame().GetUIManager().ShowScriptedMenu(editor, null);
+   return;
+  }
   bool requested = p.DDMOpenRequested;
   p.DDMOpenRequested = false;
   if (!requested && (!key || !key.LocalPress())) return;

@@ -87,3 +87,7 @@ Exact-source compile / PBO, runtime QA, persistence fault injection, NPC, між
 ## Rename notice
 
 The PBO prefix and profile folder are now `DDM_Market`; existing installations must back up both player storage and the old market profile before migrating. Do not run both mods together (RPC IDs unchanged).
+
+## Market Editor
+
+The in-game editor opens with F7. It uses the dedicated SteamID64 allowlist and supports creating, moving, duplicating and editing traders during a live session. See [Market Editor setup and usage](MARKET_EDITOR.md).

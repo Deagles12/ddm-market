@@ -1,6 +1,6 @@
 class DDMProtocol {
- static const int REQUEST = 87439436;
- static const int SNAPSHOT = 87439437;
+ static const int REQUEST = 87439440;
+ static const int SNAPSHOT = 87439441;
  static const int REFRESH = 0;
  static const int BUY = 1;
  static const int SELL = 2;
@@ -36,15 +36,15 @@ class DDMProduct {
  int BaseBuy;
  int InitialStock;
  int Capacity;
- int Stock;
- int Slots = 1;
+ [NonSerialized()] int Stock;
+ [NonSerialized()] int Slots = 1;
  int MinBuy;
  int MaxBuy;
  int SellPercent;
- bool ReserveSpread;
- ref DDMDemandStats Stats;
- ref DDMDemandConfig Pricing;
- ref array<ref DDMPricePoint> PriceHistory = new array<ref DDMPricePoint>();
+ [NonSerialized()] bool ReserveSpread;
+ [NonSerialized()] ref DDMDemandStats Stats;
+ [NonSerialized()] ref DDMDemandConfig Pricing;
+ [NonSerialized()] ref array<ref DDMPricePoint> PriceHistory = new array<ref DDMPricePoint>();
  void DDMProduct(string cls = "", string label = "", int price = 0, int initial = 0, int cap = 0, string category = "General") {
   ClassName = cls; Label = label; Category = category; BaseBuy = price; InitialStock = initial; Capacity = cap; Stock = initial;
  }
@@ -212,6 +212,9 @@ class DDMRow {
  int Demand;
  int Trend;
  int Slots;
+ bool CanBuy;
+ bool CanSell;
+ int TradeCapacity;
  int Owned;
  int Sellable;
  bool RequestedByOrder;

@@ -44,7 +44,7 @@ class V04(unittest.TestCase):
         self.assertLess(b.index('a.Balance < total'),b.index('BeginEntry(entry)')); self.assertLess(b.index('BeginEntry(entry)'),b.index('CreateInInventory')); self.assertLess(b.index('GetHierarchyRootPlayer()'),b.index('a.Balance -= prices[i]')); self.assertLess(b.index('a.Balance -= prices[i]'),b.index('Finish()'))
     def test_checkout_token_consumed(self): self.assertIn('player.DDMQuoteToken = 0; BuyCart',S)
     def test_rpc_bounded_cart_and_price(self):
-        self.assertIn('count > DDMProtocol.MAX_CART',P);self.assertIn('rpc.Write(p.BaseBuy)',S);self.assertIn('ctx.Read(row.BaseBuy)',P);self.assertIn('DDMPrice.At(row.BaseBuy',U);self.assertIn('p.BuyAt(p.Stock - count)',S)
+        self.assertIn('count > DDMProtocol.MAX_CART',P);self.assertIn('rpc.Write(p.BaseBuy)',S);self.assertIn('ctx.Read(row.BaseBuy)',P);self.assertIn('DDMPrice.At(row.BaseBuy',U);self.assertIn('EditorBuyPrice(zone, p, p.Stock - count)',S)
     def test_terminal_guard(self):
         self.assertIn('ECE_NOPERSISTENCY_WORLD',S);self.assertIn('if (!terminal) continue;',S);self.assertIn('terminal.GetPosition()',S);self.assertIn('RegisterActions(TTypenameArray actions)',T);self.assertIn('AddAction(DDMActionTrade',P)
     def test_no_client_autoretry(self): self.assertIn('m_Cart.Clear();',U);self.assertIn('No reply. Press Refresh.',U)

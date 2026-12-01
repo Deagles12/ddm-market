@@ -43,8 +43,9 @@ class DDMServer {
    if (!JsonFileLoader<DDMConfig>.SaveFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
   } else if (!JsonFileLoader<DDMConfig>.LoadFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
   if (m_Config && (m_Config.Version == 1 || m_Config.Version == 2 || m_Config.Version == 3 || m_Config.Version == 4 || m_Config.Version == 5)) { m_Config.Version = 6; if (!m_Config.ProtectedClasses) m_Config.ProtectedClasses = new array<string>(); Print("[DDM] Legacy config accepted in memory; see migration guide"); }
+  if (!EditorLoadInputs()) { Print("[DDM] Catalog override is invalid; market locked"); return; }
   if (!ValidateConfig()) { Print("[DDM] Invalid config; disabled"); return; }
-  if (!m_Config.Enabled) { Print("[DDM] Configure Position and Enabled in Config.json; restart"); return; }
+  if (!m_Config.Enabled && (!m_EditorAdmins || !m_EditorAdmins.SteamIDs || m_EditorAdmins.SteamIDs.Count() == 0)) { Print("[DDM] Configure a market zone or add an editor administrator"); return; }
   if (FileExist(JOURNAL)) { Print("[DDM] Pending journal exists; manual reconciliation required"); return; }
   if (!FileExist(STATE) && FileExist(BACKUP)) { Print("[DDM] Ledger missing but backup exists; refusing reset"); return; }
   m_State = new DDMLedger();
@@ -76,7 +77,7 @@ class DDMServer {
    p.ReserveSpread = m_Config.DynamicDemand || m_Config.CommunityOrders;
    if (m_Config.DynamicDemand) p.Pricing = m_Config.Demand;
    if (p.BuyFloor() < 2 || p.BuyFloor() > p.BuyCeiling()) { Print("[DDM] Invalid price bounds for " + p.ClassName); return; }
-   p.PriceHistory.Clear();
+   p.PriceHistory = new array<ref DDMPricePoint>();
    string key = p.Label + " " + p.ClassName + " " + p.Category;
    key.ToLower();
    m_SearchKeys.Insert(p.ClassName, key);
@@ -103,7 +104,7 @@ class DDMServer {
    m_ZoneClasses.Insert(zoneIndex, allowedClasses);
   }
   if (!InitDemand()) { Print("[DDM] Invalid demand ledger; market locked"); return; }
-  if (!SpawnTerminals()) return;
+  if (!SpawnTerminals() || !EditorLoadTraders()) return;
   m_Ready = true;
   EconomyTick();
   if (!m_Ready) return;
@@ -144,7 +145,7 @@ class DDMServer {
   if (!m_Config.Zones) return true;
   for (int i = 0; i < m_Config.Zones.Count(); i++) {
    DDMZone z = m_Config.Zones[i];
-   if (!z.UseTerminal) continue;
+   if (!m_Config.Enabled || !z.UseTerminal) continue;
    Object terminal = GetGame().CreateObjectEx("DDM_TradeTerminal", z.Position, ECE_SETUP | ECE_CREATEPHYSICS | ECE_KEEPHEIGHT | ECE_NOLIFETIME | ECE_NOPERSISTENCY_WORLD);
    if (!terminal) { Print("[DDM] Terminal spawn failed: " + z.Name); return false; }
    terminal.SetOrientation(z.Orientation);
@@ -160,7 +161,7 @@ class DDMServer {
   if (!m_Config.ProtectedClasses) m_Config.ProtectedClasses = new array<string>();
   if (m_Config.HistoryIntervalMinutes < 5 || m_Config.HistoryIntervalMinutes > 1440 || m_Config.OrderIntervalMinutes < 30 || m_Config.OrderIntervalMinutes > 10080 || m_Config.OrderRewardPerItem < 1 || m_Config.OrderRewardPerItem > 100000 || m_Config.OrderTarget < 1 || m_Config.OrderTarget > 10000 || m_Config.ProtectedClasses.Count() > 256) return false;
   if (m_Config.Radius < 1 || m_Config.Radius > 30 || m_Config.StartingBalance < 0 || m_Config.StartingBalance > DDMProtocol.MAX_MONEY) return false;
-  if (m_Config.Enabled && m_Config.Position == "0 0 0" && (!m_Config.Zones || m_Config.Zones.Count() == 0)) return false;
+  if (m_Config.Enabled && !m_Config.Zones) return false;
   if (m_Config.Products.Count() < 1 || m_Config.Products.Count() > DDMProtocol.MAX_PRODUCTS) return false;
   if (m_Config.Zones) {
    if (m_Config.Zones.Count() > 64) return false;
@@ -254,6 +255,7 @@ class DDMServer {
   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
    int best = -2; float bestDistance = 1000000;
    for (int i = 0; i < m_Config.Zones.Count(); i++) {
+    if (!m_Config.Enabled && i < m_LegacyZones) continue;
     DDMZone z = m_Config.Zones[i];
     vector pos = z.Position;
     if (z.UseTerminal) {
@@ -264,16 +266,18 @@ class DDMServer {
     float distance = vector.Distance(p.GetPosition(), pos);
     if (distance <= z.Radius && distance < bestDistance) { best = i; bestDistance = distance; }
    }
-   return best;
+   if (best != -2 || m_LegacyZones > 0 || m_Config.Position == "0 0 0") return best;
   }
-  if (vector.Distance(p.GetPosition(), m_Config.Position) <= m_Config.Radius) return -1;
+  if (m_Config.Enabled && m_Config.Position != "0 0 0" && vector.Distance(p.GetPosition(), m_Config.Position) <= m_Config.Radius) return -1;
   return -2;
  }
  protected bool Near(PlayerBase p) { return ResolveZone(p) != -2; }
  protected bool AllowsProduct(int zone, DDMProduct product) {
+  if (!product) return false;
   if (zone == -1) return true;
   if (zone < 0 || zone >= m_Config.Zones.Count() || !product) return false;
   DDMZone z = m_Config.Zones[zone];
+  if (!EditorAllows(zone, product.ClassName, DDMProtocol.REFRESH)) return false;
   map<string, bool> allowed = m_ZoneClasses.Get(zone);
   if (allowed && !allowed.Contains(product.ClassName)) return false;
   if (z.Categories.Count() == 0) return true;
@@ -332,7 +336,7 @@ class DDMServer {
   if (!a) { Reply(player, null, "Storage error."); return; }
   if (op == DDMProtocol.REFRESH) { player.DDMPage = page; player.DDMSort = sort; player.DDMInventoryOnly = inventoryOnly && m_Config.SmartInventory; player.DDMFilter = filter; player.DDMFilter.ToLower(); Reply(player, a, "Select a product. Sell pristine empty item from hands."); return; }
   if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK) return;
-  if (token <= 0 || token != player.DDMQuoteToken || player.DDMQuoteZone != zone || player.DDMQuoteRevision != m_State.Revision || now - player.DDMQuoteTime > 30000) {
+  if (token <= 0 || token != player.DDMQuoteToken || player.DDMQuoteZone != zone || player.DDMQuoteZoneRevision != EditorZoneRevision(zone) || player.DDMQuoteRevision != m_State.Revision || now - player.DDMQuoteTime > 30000) {
    Reply(player, a, "Quote expired or stock changed. Review new prices."); return;
   }
   if (op == DDMProtocol.CART) { player.DDMQuoteToken = 0; BuyCart(player, a, zone, cart); return; }
@@ -345,8 +349,9 @@ class DDMServer {
    DDMZone trader = m_Config.Zones[zone];
    if ((op == DDMProtocol.BUY && !trader.AllowBuy) || (op == DDMProtocol.SELL && !trader.AllowSell)) { Reply(player, a, "This trader does not allow that operation."); return; }
   }
-  if (op == DDMProtocol.BUY) { Buy(player, a, p); return; }
-  Sell(player, a, p);
+  if (!EditorAllows(zone, cls, op)) { Reply(player, a, "This trader blocks the item for that operation."); return; }
+  if (op == DDMProtocol.BUY) { Buy(player, a, p, zone); return; }
+  Sell(player, a, p, zone);
  }
  protected void BuyCart(PlayerBase player, DDMAccount a, int zone, array<string> cart) {
   if (!cart || cart.Count() < 1 || cart.Count() > DDMProtocol.MAX_CART) { Reply(player, a, "Invalid basket size."); return; }
@@ -357,11 +362,11 @@ class DDMServer {
   string entry = "CART | " + a.Id + " | rev " + m_State.Revision.ToString();
   foreach (string cls: cart) {
    DDMProduct p = FindProduct(cls);
-   if (!p || !AllowsProduct(zone, p) || player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Basket contains unavailable or unquoted item."); return; }
+   if (!p || !AllowsProduct(zone, p) || !EditorAllows(zone, cls, DDMProtocol.BUY) || player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Basket contains unavailable or unquoted item."); return; }
    int count = 0;
    if (planned.Contains(cls)) count = planned.Get(cls);
    if (count >= p.Stock) { Reply(player, a, "Basket exceeds stock."); return; }
-   int price = p.BuyAt(p.Stock - count);
+   int price = EditorBuyPrice(zone, p, p.Stock - count);
    planned.Set(cls, count + 1); prices.Insert(price); total += price;
    entry += " | " + cls + ":" + price.ToString();
   }
@@ -386,8 +391,8 @@ class DDMServer {
   if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
   Reply(player, a, string.Format("Purchased %1/%2 items for %3 credits. Undelivered items not charged.", delivered, cart.Count(), spent), delivered);
  }
- protected void Buy(PlayerBase player, DDMAccount a, DDMProduct p) {
-  int price = p.BuyPrice();
+ protected void Buy(PlayerBase player, DDMAccount a, DDMProduct p, int zone = -1) {
+  int price = EditorBuyPrice(zone, p, p.Stock);
   if (p.Stock <= 0 || a.Balance < price) { Reply(player, a, "Not enough funds or stock."); return; }
   if (!Begin("BUY", a, p, price)) { Reply(player, null, "Storage error."); return; }
   EntityAI created = player.GetInventory().CreateInInventory(p.ClassName);
@@ -403,9 +408,9 @@ class DDMServer {
   if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
   Reply(player, a, "Purchased " + p.Label);
  }
- protected void Sell(PlayerBase player, DDMAccount a, DDMProduct p) {
-  int price = p.SellPrice();
-  if (p.Stock >= p.Capacity || a.Balance > DDMProtocol.MAX_MONEY - price) { Reply(player, a, "Stock or wallet limit."); return; }
+ protected void Sell(PlayerBase player, DDMAccount a, DDMProduct p, int zone = -1) {
+  int price = EditorSellPrice(zone, p, Math.Min(p.Stock + 1, p.Capacity));
+  if (price < 1 || p.Stock >= EditorCapacity(zone, p) || a.Balance > DDMProtocol.MAX_MONEY - price) { Reply(player, a, "Stock or wallet limit."); return; }
   ItemBase item = ItemBase.Cast(player.GetItemInHands());
   if (!item || item.GetType() != p.ClassName || item.GetHierarchyRootPlayer() != player || item.GetHealthLevel() != GameConstants.STATE_PRISTINE) {
    Reply(player, a, "Hold the exact pristine item in your hands."); return;
@@ -444,7 +449,7 @@ class DDMServer {
   if (a && m_Ready && zone != -2 && m_State.Pending == "") {
    m_Token++;
    if (m_Token < 1) m_Token = 1;
-   player.DDMQuoteZone = zone; player.DDMQuoteToken = m_Token; player.DDMQuoteRevision = m_State.Revision; player.DDMQuoteTime = GetGame().GetTime();
+   player.DDMQuoteZone = zone; player.DDMQuoteZoneRevision = EditorZoneRevision(zone); player.DDMQuoteToken = m_Token; player.DDMQuoteRevision = m_State.Revision; player.DDMQuoteTime = GetGame().GetTime();
   }
   ScriptRPC rpc = new ScriptRPC();
   rpc.Write(player.DDMQuoteToken);
@@ -506,13 +511,21 @@ class DDMServer {
     if (change > 0) trend = 1;
     else if (change < 0) trend = -1;
    }
-   rpc.Write(p.BuyPrice()); rpc.Write(p.SellPrice()); rpc.Write(p.Stock); rpc.Write(p.Capacity); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
+   int offerBuy = EditorBuyPrice(zone, p, p.Stock);
+   int offerSell = EditorSellPrice(zone, p, Math.Min(p.Stock + 1, p.Capacity));
+   rpc.Write(offerBuy); rpc.Write(offerSell); rpc.Write(p.Stock); rpc.Write(p.Capacity); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
    DDMInventoryRow ownedRow = inventoryByClass.Get(p.ClassName);
    int carriedCount = 0;
    int sellable = 0;
    if (ownedRow) { carriedCount = ownedRow.Count; sellable = ownedRow.Sellable; }
+
+   bool stableBuy = p.Pricing != null || EditorFixedBuy(zone, p.ClassName);
+   bool itemBuy = allowBuy && EditorAllows(zone, p.ClassName, DDMProtocol.BUY);
+   bool itemSell = allowSell && EditorAllows(zone, p.ClassName, DDMProtocol.SELL);
+   int tradeCapacity = EditorCapacity(zone, p);
+   if (!itemSell || p.Stock >= tradeCapacity) sellable = 0;
    rpc.Write(p.Slots); rpc.Write(carriedCount); rpc.Write(sellable); rpc.Write(historyCount);
-   bool stableBuy = p.Pricing != null;
+   rpc.Write(itemBuy); rpc.Write(itemSell); rpc.Write(tradeCapacity);
    rpc.Write(p.BuyFloor()); rpc.Write(p.BuyCeiling()); rpc.Write(stableBuy);
    bool requestedByOrder = showOrders && ActiveOrder(p.ClassName) != null;
    rpc.Write(requestedByOrder);
@@ -527,12 +540,13 @@ class DDMServer {
   ref array<EntityAI> entries = new array<EntityAI>(); player.GetInventory().EnumerateInventory(InventoryTraversalType.LEVELORDER, entries);
   ref map<string, int> planned = new map<string, int>();
   foreach (string cls: classes) {
-   DDMProduct product = FindProduct(cls); if (!product || !AllowsProduct(zone, product) || IsProtected(cls)) { Reply(player, account, "Protected or unavailable item selected."); return; }
+   DDMProduct product = FindProduct(cls); if (!product || !AllowsProduct(zone, product) || !EditorAllows(zone, cls, DDMProtocol.SELL) || IsProtected(cls)) { Reply(player, account, "Protected or unavailable item selected."); return; }
    ItemBase candidate = null;
    foreach (EntityAI entry: entries) { ItemBase item = ItemBase.Cast(entry); if (!item || item.GetType() != cls || selected.Find(item) != -1 || !CanSellFromCargo(player, item)) continue; candidate = item; break; }
    int nextStock = product.Stock + planned.Get(cls) + 1;
-   if (!candidate || nextStock > product.Capacity) { Reply(player, account, "Selected loot changed or cannot be sold safely."); return; }
-   int price = product.SellAt(nextStock);
+   if (!candidate || nextStock > EditorCapacity(zone, product)) { Reply(player, account, "Selected loot changed or cannot be sold safely."); return; }
+   int price = EditorSellPrice(zone, product, nextStock);
+   if (price < 1) { Reply(player, account, "No sale value."); return; }
    planned.Set(cls, planned.Get(cls) + 1); total += price; selected.Insert(candidate); prices.Insert(price);
   }
   if (total <= 0) { Reply(player, account, "Nothing to sell."); return; }
@@ -577,7 +591,7 @@ class DDMServer {
  protected bool IsCargo(EntityAI item) {
   InventoryLocation location = new InventoryLocation();
   if (!item.GetInventory().GetCurrentInventoryLocation(location)) return false;
-  return location.GetType() == InventoryLocationType.CARGO;
+  return location.GetType() == InventoryLocationType.CARGO || location.GetType() == InventoryLocationType.PROXYCARGO;
  }
 
  protected bool IsProtected(string cls) {
@@ -938,4 +952,637 @@ class DDMServer {
   if (changed) { m_State.Revision++; if (!Save()) m_Ready = false; }
  }
 
+
+ // Runtime trader editor, with the same state and journal as regular trading.
+
+ static const string EDITOR_ADMINS = "$profile:DDM_Market/Admins.json";
+ static const string EDITOR_ITEMS = "$profile:DDM_Market/Items.json";
+ static const string EDITOR_TRADERS = "$profile:DDM_Market/Traders";
+ protected ref DDMEditorAdmins m_EditorAdmins;
+ protected ref map<string, ref DDMTrader> m_EditorTraders = new map<string, ref DDMTrader>();
+ protected ref map<int, ref DDMTrader> m_EditorZones = new map<int, ref DDMTrader>();
+ protected ref map<string, ref DDMEditorDraft> m_EditorDrafts = new map<string, ref DDMEditorDraft>();
+ protected int m_LegacyZones;
+
+ protected bool EditorSafeKey(string value, int limit, bool lowercase = false) {
+  if (value.Length() < 1 || value.Length() > limit) return false;
+  string alphabet = "abcdefghijklmnopqrstuvwxyz0123456789_";
+  if (!lowercase) alphabet += "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (int i = 0; i < value.Length(); i++) {
+   if (alphabet.IndexOf(value.Substring(i, 1)) < 0) return false;
+  }
+  return true;
+ }
+
+ protected bool EditorLoadInputs() {
+  MakeDirectory(EDITOR_TRADERS);
+  string error;
+  m_EditorAdmins = new DDMEditorAdmins();
+  if (FileExist(EDITOR_ADMINS)) {
+   if (!JsonFileLoader<DDMEditorAdmins>.LoadFile(EDITOR_ADMINS, m_EditorAdmins, error)) {
+    m_EditorAdmins = new DDMEditorAdmins();
+    Print("[DDM EDITOR] Invalid admin file. Editor access denied.");
+   }
+  } else if (!JsonFileLoader<DDMEditorAdmins>.SaveFile(EDITOR_ADMINS, m_EditorAdmins, error)) {
+   Print("[DDM EDITOR] Could not create Admins.json");
+  }
+  if (!FileExist(EDITOR_ITEMS) && !FileExist(EDITOR_ITEMS + ".bak")) return true;
+  DDMEditorItems catalog = new DDMEditorItems();
+  if (!JsonFileLoader<DDMEditorItems>.LoadFile(EDITOR_ITEMS, catalog, error) || !catalog || !catalog.Products || catalog.Products.Count() < 1) return false;
+  m_Config.Products = catalog.Products;
+  return true;
+ }
+
+ protected bool EditorAuthorized(PlayerBase player, PlayerIdentity sender) {
+  if (!GetGame().IsServer() || !player || !sender || !player.GetIdentity() || sender.GetId() != player.GetIdentity().GetId()) return false;
+  if (!m_EditorAdmins || !m_EditorAdmins.SteamIDs || m_EditorAdmins.SteamIDs.Count() > 128) return false;
+  string id = sender.GetPlainId();
+  if (id.Length() != 17) return false;
+  for (int i = 0; i < id.Length(); i++) {
+   if ("0123456789".IndexOf(id.Substring(i, 1)) < 0) return false;
+  }
+  return m_EditorAdmins.SteamIDs.Find(id) >= 0;
+ }
+
+ protected bool EditorModel(string model) {
+  return model == "DDM_TradeTerminal" || model == "DDM_TraderMale" || model == "DDM_TraderFemale";
+ }
+
+ protected bool EditorOutfit(string input, array<string> classes) {
+  if (input == "") return true;
+  input.Split(",", classes);
+  if (classes.Count() > 6) return false;
+  for (int i = 0; i < classes.Count(); i++) {
+   string cls = classes[i];
+   cls.TrimInPlace();
+   if (!EditorSafeKey(cls, 80) || !GetGame().IsKindOf(cls, "Clothing")) return false;
+   if (GetGame().ConfigGetInt("CfgVehicles " + cls + " scope") != 2) return false;
+   classes[i] = cls;
+  }
+  return true;
+ }
+
+ protected bool EditorRuleValid(DDMTraderRule rule) {
+  if (!rule || !m_Products.Contains(rule.ClassName) || rule.BuyPrice < 0 || rule.BuyPrice > DDMProtocol.MAX_PRICE) return false;
+  if (rule.SellPrice < 0 || rule.SellPrice > DDMProtocol.MAX_PRICE || rule.MaxStock < 0 || rule.MaxStock > 10000) return false;
+  DDMProduct product = FindProduct(rule.ClassName);
+  if (rule.MaxStock > product.Capacity || rule.InitialStock < -1 || rule.InitialStock > product.Capacity) return false;
+  if (rule.MaxStock > 0 && rule.InitialStock > rule.MaxStock) return false;
+  // A zone override cannot undercut the global floor. A payout may only lower current proceeds.
+  if (rule.BuyPrice > 0 && rule.BuyPrice < product.BuyFloor()) return false;
+  return true;
+ }
+
+ protected bool EditorTraderValid(DDMTrader trader) {
+  if (!trader || !EditorSafeKey(trader.Id, 48, true) || trader.Name.Length() < 1 || trader.Name.Length() > 64 || !EditorModel(trader.Model)) return false;
+  if (!trader.Rules || !trader.Clothing || trader.Clothing.Count() > 6 || trader.Rules.Count() > DDMProtocol.MAX_PRODUCTS || trader.Revision < 1) return false;
+  if (trader.Position[0] < 0 || trader.Position[2] < 0 || trader.Position[0] > 100000 || trader.Position[2] > 100000 || Math.AbsFloat(trader.Position[1]) > 10000) return false;
+  float flat = trader.Direction[0] * trader.Direction[0] + trader.Direction[2] * trader.Direction[2];
+  if (flat < 0.9 || flat > 1.1 || trader.Direction[1] != 0) return false;
+  foreach (string garment: trader.Clothing) {
+   if (!EditorSafeKey(garment, 80) || !GetGame().IsKindOf(garment, "Clothing") || GetGame().ConfigGetInt("CfgVehicles " + garment + " scope") != 2) return false;
+  }
+  trader.Index = new map<string, ref DDMTraderRule>();
+  foreach (DDMTraderRule item: trader.Rules) {
+   if (!EditorRuleValid(item) || trader.Index.Contains(item.ClassName)) return false;
+   trader.Index.Insert(item.ClassName, item);
+  }
+  return true;
+ }
+
+ protected bool EditorLoadTraders() {
+  m_LegacyZones = m_Config.Zones.Count();
+  m_EditorTraders.Clear();
+  m_EditorZones.Clear();
+  string name;
+  FileAttr attributes;
+  FindFileHandle handle = FindFile(EDITOR_TRADERS + "/*", name, attributes, FindFileFlags.ALL);
+  if (!handle) return true;
+  bool ok = true;
+  string error;
+  bool more = true;
+  while (more) {
+   if (name.Length() > 9 && name.Substring(name.Length() - 9, 9) == ".json.bak") {
+    string original = name.Substring(0, name.Length() - 4);
+    if (!FileExist(EDITOR_TRADERS + "/" + original)) {
+     Print("[DDM EDITOR] Missing authoritative trader file. Review backup: " + name);
+     ok = false; break;
+    }
+   }
+   if (name.Length() > 5 && name.Substring(name.Length() - 5, 5) == ".json") {
+    DDMTrader row = new DDMTrader();
+    string id = name.Substring(0, name.Length() - 5);
+    if (m_EditorTraders.Count() >= DDMEditorProtocol.MAX_TRADERS || !EditorSafeKey(id, 48, true)) { ok = false; break; }
+    if (!JsonFileLoader<DDMTrader>.LoadFile(EDITOR_TRADERS + "/" + name, row, error) || !EditorTraderValid(row) || row.Id != id) { ok = false; break; }
+    row.Zone = -1;
+    Object actor = null;
+    if (row.Enabled && !row.Deleted) {
+     actor = EditorSpawn(row);
+     if (!actor) { ok = false; break; }
+    }
+    EditorApply(row, actor);
+    if (actor) Print("[DDM EDITOR] Restored " + row.Id + " pos=" + actor.GetPosition().ToString() + " facing=" + actor.GetDirection().ToString());
+   }
+   more = FindNextFile(handle, name, attributes);
+  }
+  CloseFindFile(handle);
+  if (!ok) Print("[DDM EDITOR] Invalid or unspawnable trader file: " + name);
+  return ok;
+ }
+
+ protected Object EditorSpawn(DDMTrader trader) {
+  Object actor = GetGame().CreateObjectEx(trader.Model, trader.Position, ECE_SETUP | ECE_CREATEPHYSICS | ECE_KEEPHEIGHT | ECE_NOLIFETIME | ECE_NOPERSISTENCY_WORLD);
+  if (!actor) return null;
+  actor.SetPosition(trader.Position);
+  actor.SetDirection(trader.Direction);
+  actor.SetAllowDamage(false);
+  PlayerBase mannequin = PlayerBase.Cast(actor);
+  if (mannequin) {
+   foreach (string garment: trader.Clothing) {
+    EntityAI created = mannequin.GetInventory().CreateAttachment(garment);
+    if (!created) { GetGame().ObjectDelete(actor); return null; }
+    created.SetAllowDamage(false);
+    created.GetInventory().LockInventory(LOCK_FROM_SCRIPT);
+   }
+   mannequin.GetInventory().LockInventory(LOCK_FROM_SCRIPT);
+  }
+  return actor;
+ }
+
+ protected void EditorApply(DDMTrader trader, Object actor) {
+  DDMTrader previous = m_EditorTraders.Get(trader.Id);
+  if (previous) trader.Zone = previous.Zone;
+  DDMZone zone = new DDMZone();
+  zone.Name = trader.Name;
+  zone.Position = trader.Position;
+  zone.UseTerminal = true;
+  zone.Radius = 4;
+  if (trader.Zone < 0) {
+   trader.Zone = m_Config.Zones.Count();
+   m_Config.Zones.Insert(zone);
+  } else m_Config.Zones[trader.Zone] = zone;
+  Object oldActor = m_Terminals.Get(trader.Zone);
+  if (oldActor && oldActor != actor) GetGame().ObjectDelete(oldActor);
+  if (actor) m_Terminals.Set(trader.Zone, actor);
+  else m_Terminals.Remove(trader.Zone);
+  m_EditorTraders.Set(trader.Id, trader);
+  m_EditorZones.Set(trader.Zone, trader);
+  m_Bulletins.Remove(trader.Zone);
+ }
+
+ protected bool EditorSaveTrader(DDMTrader candidate) {
+  string path = EDITOR_TRADERS + "/" + candidate.Id + ".json";
+  string backup = path + ".bak";
+  string staged = path + ".stage";
+  string error;
+  if (!EditorTraderValid(candidate) || !JsonFileLoader<DDMTrader>.SaveFile(staged, candidate, error)) return false;
+  DDMTrader verify = new DDMTrader();
+  if (!JsonFileLoader<DDMTrader>.LoadFile(staged, verify, error) || !EditorTraderValid(verify) || verify.Id != candidate.Id || verify.Revision != candidate.Revision) return false;
+  bool hadFile = FileExist(path);
+  if (hadFile) {
+   if (FileExist(backup) && !DeleteFile(backup)) return false;
+   if (!CopyFile(path, backup)) return false;
+  }
+  DDMTrader confirmed = new DDMTrader();
+  bool written = JsonFileLoader<DDMTrader>.SaveFile(path, verify, error);
+  if (written) written = JsonFileLoader<DDMTrader>.LoadFile(path, confirmed, error);
+  if (!written || !EditorTraderValid(confirmed) || confirmed.Id != verify.Id || confirmed.Revision != verify.Revision) {
+   if (FileExist(path)) DeleteFile(path);
+   if (hadFile && !CopyFile(backup, path)) m_Ready = false;
+   return false;
+  }
+  DeleteFile(staged);
+  return true;
+ }
+
+ protected DDMTrader EditorCopy(DDMTrader original) {
+  DDMTrader copy = new DDMTrader();
+  copy.Id = original.Id;
+  copy.Name = original.Name;
+  copy.Model = original.Model;
+  copy.Position = original.Position;
+  copy.Direction = original.Direction;
+  copy.Clothing.Copy(original.Clothing);
+  copy.Enabled = original.Enabled;
+  copy.Deleted = original.Deleted;
+  copy.DefaultEnabled = original.DefaultEnabled;
+  copy.Revision = original.Revision + 1;
+  foreach (DDMTraderRule rule: original.Rules) copy.Rules.Insert(rule);
+  return copy;
+ }
+
+ protected string EditorSlug(string name) {
+  string stem;
+  name.ToLower();
+  for (int i = 0; i < name.Length() && stem.Length() < 35; i++) {
+   string c = name.Substring(i, 1);
+   if ("abcdefghijklmnopqrstuvwxyz0123456789".IndexOf(c) >= 0) stem += c;
+   else if (stem.Length() > 0 && stem.Substring(stem.Length() - 1, 1) != "_") stem += "_";
+  }
+  if (stem == "") stem = "trader";
+  string id = stem;
+  int suffix = 2;
+  while (m_EditorTraders.Contains(id) || FileExist(EDITOR_TRADERS + "/" + id + ".json")) {
+   id = stem + "_" + suffix.ToString();
+   suffix++;
+  }
+  return id;
+ }
+
+ protected int EditorZoneRevision(int zone) {
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (!trader) return 0;
+  return trader.Revision;
+ }
+
+ protected bool EditorAllows(int zone, string cls, int op) {
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (!trader) return true;
+  if (!trader.Enabled || trader.Deleted) return false;
+  DDMTraderRule rule = trader.Index.Get(cls);
+  if (!rule) return trader.DefaultEnabled;
+  if (!rule.Enabled) return false;
+  if (op == DDMProtocol.BUY) return rule.Buy;
+  if (op == DDMProtocol.SELL) return rule.Sell;
+  return rule.Buy || rule.Sell;
+ }
+
+ protected bool EditorFixedBuy(int zone, string cls) {
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (!trader) return false;
+  DDMTraderRule rule = trader.Index.Get(cls);
+  return rule && (rule.BuyPrice > 0 || !rule.Dynamic);
+ }
+
+ protected int EditorBuyPrice(int zone, DDMProduct product, int stock) {
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (trader) {
+   DDMTraderRule rule = trader.Index.Get(product.ClassName);
+   if (rule) {
+    if (rule.BuyPrice > 0) return Math.Max(product.BuyFloor(), rule.BuyPrice);
+    if (!rule.Dynamic) return Math.Max(product.BuyFloor(), Math.Min(product.BaseBuy, product.BuyCeiling()));
+   }
+  }
+  return product.BuyAt(stock);
+ }
+
+ protected int EditorSellPrice(int zone, DDMProduct product, int nextStock) {
+  int basePrice = product.SellAt(nextStock);
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (trader) {
+   DDMTraderRule rule = trader.Index.Get(product.ClassName);
+   if (rule && rule.SellPrice > 0) return Math.Min(basePrice, rule.SellPrice);
+  }
+  return basePrice;
+ }
+
+ protected int EditorCapacity(int zone, DDMProduct product) {
+  DDMTrader trader = m_EditorZones.Get(zone);
+  if (trader) {
+   DDMTraderRule rule = trader.Index.Get(product.ClassName);
+   if (rule && rule.MaxStock > 0) return Math.Min(product.Capacity, rule.MaxStock);
+  }
+  return product.Capacity;
+ }
+
+ protected bool EditorSpaceClear(vector at, string replacing) {
+  array<Man> players = new array<Man>();
+  GetGame().GetPlayers(players);
+  foreach (Man person: players) {
+   if (person && vector.Distance(person.GetPosition(), at) < 3) return false;
+  }
+  foreach (string id, DDMTrader trader: m_EditorTraders) {
+   if (id != replacing && trader.Enabled && !trader.Deleted && vector.Distance(trader.Position, at) < 3) return false;
+  }
+  for (int i = 0; i < m_LegacyZones; i++) {
+   if (m_Config.Zones[i].UseTerminal && vector.Distance(m_Config.Zones[i].Position, at) < 3) return false;
+  }
+  return true;
+ }
+
+ protected void EditorCapture(PlayerBase player, PlayerIdentity sender, DDMEditorRequest request) {
+  DDMTrader trader = m_EditorTraders.Get(request.Id);
+  if (request.Mode != 0 && (!trader || trader.Deleted || trader.Revision != request.Revision)) {
+   EditorReply(player, sender, request, "Trader changed. Refresh."); return;
+  }
+  DDMEditorDraft draft = new DDMEditorDraft();
+  draft.Player = player;
+  draft.Owner = sender.GetPlainId();
+  draft.Position = player.GetPosition();
+  vector facing = player.GetDirection();
+  facing[1] = 0;
+  if (facing.Length() < 0.1) {
+   EditorReply(player, sender, request, "Could not capture horizontal direction."); return;
+  }
+  draft.Direction = facing.Normalized();
+  draft.CapturedAt = GetGame().GetTime();
+  draft.Revision = request.Revision;
+  draft.Id = request.Id;
+  if (request.Mode == 1) draft.Candidate = EditorCopy(trader);
+  if (request.Mode == 2) {
+   draft.Candidate = EditorCopy(trader);
+   draft.Candidate.Id = "";
+   draft.Candidate.Revision = 1;
+  }
+  if (!draft.Candidate) draft.Candidate = new DDMTrader();
+  draft.Candidate.Position = draft.Position;
+  draft.Candidate.Direction = draft.Direction;
+  m_EditorDrafts.Set(draft.Owner, draft);
+  EditorReply(player, sender, request, "Position and facing captured. Configure and confirm.");
+ }
+
+ protected bool EditorSetAppearance(DDMTrader candidate, DDMEditorRequest request) {
+  if (request.Name.Length() < 1 || request.Name.Length() > 64 || !EditorModel(request.Model)) return false;
+  array<string> outfit = new array<string>();
+  if (request.Model == "DDM_TradeTerminal" && request.Outfit != "") return false;
+  if (!EditorOutfit(request.Outfit, outfit)) return false;
+  candidate.Name = request.Name;
+  candidate.Model = request.Model;
+  candidate.Clothing = outfit;
+  return true;
+ }
+
+ protected void EditorConfirm(PlayerBase player, PlayerIdentity sender, DDMEditorRequest request) {
+  DDMEditorDraft draft = m_EditorDrafts.Get(sender.GetPlainId());
+  int now = GetGame().GetTime();
+  if (!draft || draft.Player != player || draft.Due > 0 || now - draft.CapturedAt > 120000) {
+   EditorReply(player, sender, request, "Capture a position again."); return;
+  }
+  DDMTrader candidate = draft.Candidate;
+  if (!EditorSetAppearance(candidate, request)) { EditorReply(player, sender, request, "Invalid name, model or clothing."); return; }
+  if (candidate.Id == "") {
+   if (m_EditorTraders.Count() >= DDMEditorProtocol.MAX_TRADERS) { EditorReply(player, sender, request, "Trader file limit reached."); return; }
+   candidate.Id = EditorSlug(candidate.Name);
+   candidate.Enabled = true;
+  }
+  draft.Due = now + 10000;
+  draft.Until = now + 120000;
+  GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(EditorPlacementTick, 1000, false, draft);
+  EditorReply(player, sender, request, "Trader will spawn in 10 seconds. Move away from the marked position.");
+ }
+
+ protected void EditorPlacementTick(DDMEditorDraft draft) {
+  if (!draft || m_EditorDrafts.Get(draft.Owner) != draft) return;
+  PlayerBase player = draft.Player;
+  PlayerIdentity sender;
+  if (player) sender = player.GetIdentity();
+  int now = GetGame().GetTime();
+  DDMEditorRequest reply = new DDMEditorRequest();
+  reply.Id = draft.Candidate.Id;
+  if (now >= draft.Until || !EditorAuthorized(player, sender) || !player.IsAlive()) {
+   m_EditorDrafts.Remove(draft.Owner);
+   if (sender) EditorReply(player, sender, reply, "Placement canceled or timed out.");
+   return;
+  }
+  if (now < draft.Due || !m_Ready || m_State.Pending != "" || vector.Distance(player.GetPosition(), draft.Position) < 3 || !EditorSpaceClear(draft.Position, draft.Candidate.Id)) {
+   GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(EditorPlacementTick, 1000, false, draft);
+   return;
+  }
+  m_EditorDrafts.Remove(draft.Owner);
+  DDMTrader previous = m_EditorTraders.Get(draft.Candidate.Id);
+  if (previous && previous.Revision != draft.Revision) { EditorReply(player, sender, reply, "Trader changed during placement."); return; }
+  if (!previous && m_EditorTraders.Count() >= DDMEditorProtocol.MAX_TRADERS) { EditorReply(player, sender, reply, "Trader file limit reached."); return; }
+  if (!EditorCommitTrader(draft.Candidate, true)) { EditorReply(player, sender, reply, "Spawn or save failed. Previous trader kept."); return; }
+  Print("[DDM EDITOR] " + draft.Owner + " placed " + draft.Candidate.Id + " at " + draft.Position.ToString());
+  EditorReply(player, sender, reply, "Trader placement saved.");
+ }
+
+ protected bool EditorCommitTrader(DDMTrader trader, bool replaceActor) {
+  if (!EditorTraderValid(trader)) return false;
+  Object actor = null;
+  DDMTrader previous = m_EditorTraders.Get(trader.Id);
+  if (trader.Enabled && !trader.Deleted) {
+   if (previous && !replaceActor) actor = m_Terminals.Get(previous.Zone);
+   if (!actor) actor = EditorSpawn(trader);
+   if (!actor) return false;
+  }
+  if (!EditorSaveTrader(trader)) {
+   if (actor && (!previous || actor != m_Terminals.Get(previous.Zone))) GetGame().ObjectDelete(actor);
+   return false;
+  }
+  EditorApply(trader, actor);
+  return true;
+ }
+
+ protected bool EditorRegisterProduct(string cls, int requestedInitial = -1, int requestedCapacity = 0) {
+  if (m_Products.Contains(cls)) return true;
+  if (!EditorSafeKey(cls, 80) || m_Config.Products.Count() >= DDMProtocol.MAX_PRODUCTS) return false;
+  if (IsProtected(cls) || !GetGame().IsKindOf(cls, "Inventory_Base") || GetGame().IsKindOf(cls, "Transport")) return false;
+  string path = "CfgVehicles " + cls;
+  if (GetGame().ConfigGetInt(path + " scope") != 2 || GetGame().ConfigGetFloat(path + " varQuantityMax") > 0) return false;
+  string previousKey = cls;
+  previousKey.ToLower();
+  foreach (DDMProduct existing: m_Config.Products) {
+   string normalizedKey = existing.ClassName;
+   normalizedKey.ToLower();
+   if (previousKey == normalizedKey) return false;
+  }
+  string label;
+  GetGame().ConfigGetText(path + " displayName", label);
+  if (label.Length() < 1 || label.Length() > 80) label = cls;
+  string category = "General";
+  if (GetGame().IsKindOf(cls, "Clothing")) category = "Clothing";
+  else if (GetGame().IsKindOf(cls, "Edible_Base")) category = "Food";
+  array<int> size = new array<int>();
+  GetGame().ConfigGetIntArray(path + " itemSize", size);
+  int slots = 1;
+  if (size.Count() == 2) slots = Math.Clamp(size[0] * size[1], 1, 10000);
+  int capacity = 20;
+  if (requestedCapacity > 0) capacity = requestedCapacity;
+  int initial = Math.Max(0, requestedInitial);
+  if (requestedInitial < -1 || requestedCapacity < 0 || capacity > 10000 || initial > capacity) return false;
+  DDMProduct product = new DDMProduct(cls, label, 50 + Math.Min(100, slots) * 5, initial, capacity, category);
+  product.Slots = slots;
+  product.PriceHistory = new array<ref DDMPricePoint>();
+  product.ReserveSpread = m_Config.DynamicDemand || m_Config.CommunityOrders;
+  if (m_Config.DynamicDemand) product.Pricing = m_Config.Demand;
+  DDMEditorItems catalog = new DDMEditorItems();
+  foreach (DDMProduct item: m_Config.Products) catalog.Products.Insert(item);
+  catalog.Products.Insert(product);
+  string error;
+  string stage = EDITOR_ITEMS + ".stage";
+  if (!JsonFileLoader<DDMEditorItems>.SaveFile(stage, catalog, error)) return false;
+  DDMEditorItems check = new DDMEditorItems();
+  if (!JsonFileLoader<DDMEditorItems>.LoadFile(stage, check, error) || !check.Products || check.Products.Count() != catalog.Products.Count()) return false;
+  if (FileExist(EDITOR_ITEMS)) {
+   if (FileExist(EDITOR_ITEMS + ".bak") && !DeleteFile(EDITOR_ITEMS + ".bak")) return false;
+   if (!CopyFile(EDITOR_ITEMS, EDITOR_ITEMS + ".bak")) return false;
+  }
+  if (!BeginEntry("EDITOR CATALOG ADD " + cls)) return false;
+  if (!JsonFileLoader<DDMEditorItems>.SaveFile(EDITOR_ITEMS, catalog, error)) { m_Ready = false; return false; }
+  m_Config.Products.Insert(product);
+  m_Products.Insert(cls, product);
+  DDMStock stock = new DDMStock(cls, product.InitialStock);
+  m_State.Stocks.Insert(stock);
+  m_Stocks.Insert(cls, stock);
+  if (m_Config.DynamicDemand) {
+   product.Stats = new DDMDemandStats();
+   product.Stats.ClassName = cls;
+   m_State.DemandStats.Insert(product.Stats);
+  }
+  string index = product.Label + " " + cls + " " + product.Category;
+  index.ToLower();
+  m_SearchKeys.Insert(cls, index);
+  if (!Finish()) return false;
+  DeleteFile(stage);
+  return true;
+ }
+
+ protected DDMTraderRule EditorRuleWithEnabled(string cls, DDMTraderRule existing, bool enabled) {
+  DDMTraderRule rule = new DDMTraderRule();
+  rule.ClassName = cls;
+  rule.Enabled = enabled;
+  if (existing) {
+   rule.Buy = existing.Buy; rule.Sell = existing.Sell; rule.BuyPrice = existing.BuyPrice;
+   rule.SellPrice = existing.SellPrice; rule.InitialStock = existing.InitialStock;
+   rule.MaxStock = existing.MaxStock; rule.Dynamic = existing.Dynamic;
+  }
+  return rule;
+ }
+
+ protected void EditorPutRule(DDMTrader candidate, DDMTraderRule rule) {
+  for (int i = 0; i < candidate.Rules.Count(); i++) {
+   if (candidate.Rules[i].ClassName == rule.ClassName) { candidate.Rules[i] = rule; return; }
+  }
+  candidate.Rules.Insert(rule);
+ }
+
+ void EditorHandle(PlayerBase player, PlayerIdentity sender, DDMEditorRequest request) {
+  if (!EditorAuthorized(player, sender)) {
+   EditorReply(player, sender, request, "Access denied.");
+   return;
+  }
+  if (!m_Ready || !player.IsAlive() || player.IsUnconscious() || m_State.Pending != "") {
+   EditorReply(player, sender, request, "Market unavailable or transaction pending.");
+   return;
+  }
+  if (request.Op == DDMEditorProtocol.LIST) { EditorReply(player, sender, request, ""); return; }
+  if (request.Op == DDMEditorProtocol.CANCEL) {
+   m_EditorDrafts.Remove(sender.GetPlainId());
+   EditorReply(player, sender, request, "Placement canceled.");
+   return;
+  }
+  if (request.Op == DDMEditorProtocol.CAPTURE) { EditorCapture(player, sender, request); return; }
+  if (request.Op == DDMEditorProtocol.PLACE) { EditorConfirm(player, sender, request); return; }
+  DDMTrader trader = m_EditorTraders.Get(request.Id);
+  if (!trader || trader.Deleted || trader.Revision != request.Revision) { EditorReply(player, sender, request, "Trader changed. Refresh."); return; }
+  DDMTrader candidate = EditorCopy(trader);
+  bool replaceActor = false;
+  if (request.Op == DDMEditorProtocol.SAVE) {
+   if (!EditorSetAppearance(candidate, request)) { EditorReply(player, sender, request, "Invalid name, model or clothing."); return; }
+   replaceActor = candidate.Model != trader.Model || candidate.Clothing.Count() != trader.Clothing.Count();
+   for (int clothingIndex = 0; clothingIndex < candidate.Clothing.Count() && !replaceActor; clothingIndex++) {
+    if (candidate.Clothing[clothingIndex] != trader.Clothing[clothingIndex]) replaceActor = true;
+   }
+   if (replaceActor && candidate.Enabled && !EditorSpaceClear(candidate.Position, candidate.Id)) { EditorReply(player, sender, request, "Move away before changing the model or outfit."); return; }
+  } else if (request.Op == DDMEditorProtocol.TOGGLE) {
+   candidate.Enabled = !trader.Enabled;
+   if (candidate.Enabled && !EditorSpaceClear(candidate.Position, candidate.Id)) { EditorReply(player, sender, request, "Trader position is occupied."); return; }
+  } else if (request.Op == DDMEditorProtocol.DELETE) {
+   if (!request.Confirm) { EditorReply(player, sender, request, "Confirm deletion first."); return; }
+   candidate.Enabled = false;
+   candidate.Deleted = true;
+  } else if (request.Op == DDMEditorProtocol.BULK) {
+   if (request.Category == "") {
+    candidate.DefaultEnabled = request.Enabled;
+    for (int i = 0; i < candidate.Rules.Count(); i++) {
+     DDMTraderRule previousRule = candidate.Rules[i];
+     candidate.Rules[i] = EditorRuleWithEnabled(previousRule.ClassName, previousRule, request.Enabled);
+    }
+   } else {
+    map<string, ref DDMTraderRule> changedRules = new map<string, ref DDMTraderRule>();
+    foreach (DDMTraderRule row: candidate.Rules) changedRules.Set(row.ClassName, row);
+    foreach (DDMProduct product: m_Config.Products) {
+     if (product.Category != request.Category) continue;
+     changedRules.Set(product.ClassName, EditorRuleWithEnabled(product.ClassName, trader.Index.Get(product.ClassName), request.Enabled));
+    }
+    candidate.Rules.Clear();
+    foreach (string clsKey, DDMTraderRule changedRule: changedRules) candidate.Rules.Insert(changedRule);
+   }
+  } else if (request.Op == DDMEditorProtocol.RULE || request.Op == DDMEditorProtocol.HANDS || request.Op == DDMEditorProtocol.CLASSNAME) {
+   string cls = request.ClassName;
+   if (request.Op == DDMEditorProtocol.HANDS) {
+    EntityAI held = player.GetItemInHands();
+    if (!held) { EditorReply(player, sender, request, "Hold a supported item first."); return; }
+    cls = held.GetType();
+   }
+   if (request.Op != DDMEditorProtocol.RULE && !EditorRegisterProduct(cls, request.InitialStock, request.MaxStock)) { EditorReply(player, sender, request, "Class is unsupported or catalog save failed."); return; }
+   DDMTraderRule rule = new DDMTraderRule();
+   rule.ClassName = cls;
+   if (request.Op == DDMEditorProtocol.RULE) {
+    rule.Enabled = request.Enabled; rule.Buy = request.Buy; rule.Sell = request.Sell;
+    rule.BuyPrice = request.BuyPrice; rule.SellPrice = request.SellPrice; rule.InitialStock = request.InitialStock;
+    rule.MaxStock = request.MaxStock; rule.Dynamic = request.Dynamic;
+   }
+   if (!EditorRuleValid(rule)) { EditorReply(player, sender, request, "Invalid item rule or price below global floor."); return; }
+   EditorPutRule(candidate, rule);
+  } else return;
+  if (!EditorCommitTrader(candidate, replaceActor)) { EditorReply(player, sender, request, "Save failed. Previous trader configuration kept."); return; }
+  Print("[DDM EDITOR] " + sender.GetPlainId() + " saved " + candidate.Id + " revision " + candidate.Revision.ToString() + " op " + request.Op.ToString());
+  EditorReply(player, sender, request, "Saved and applied.");
+ }
+
+ protected void EditorReply(PlayerBase player, PlayerIdentity sender, DDMEditorRequest request, string status) {
+  if (!GetGame().IsServer() || !player || !sender || !player.GetIdentity() || sender.GetId() != player.GetIdentity().GetId()) return;
+  bool authorized = EditorAuthorized(player, sender);
+  ScriptRPC rpc = new ScriptRPC();
+  rpc.Write(authorized);
+  rpc.Write(status);
+  if (!authorized) { rpc.Send(player, DDMEditorProtocol.SNAPSHOT, true, sender); return; }
+  DDMEditorDraft draft = m_EditorDrafts.Get(sender.GetPlainId());
+  bool captured = draft != null;
+  bool pending = captured && draft.Due > 0;
+  rpc.Write(captured); rpc.Write(pending);
+  if (captured) rpc.Write(draft.Position);
+  rpc.Write(request.Id);
+  int traderCount = 0;
+  foreach (string id, DDMTrader visible: m_EditorTraders) if (!visible.Deleted) traderCount++;
+  rpc.Write(traderCount);
+  foreach (string traderId, DDMTrader trader: m_EditorTraders) {
+   if (trader.Deleted) continue;
+   rpc.Write(trader.Id); rpc.Write(trader.Name); rpc.Write(trader.Model); rpc.Write(trader.Position);
+   rpc.Write(trader.Revision); rpc.Write(trader.Enabled);
+   int activeCount = 0;
+   foreach (DDMTraderRule entry: trader.Rules) if (entry.Enabled && (entry.Buy || entry.Sell)) activeCount++;
+   if (trader.DefaultEnabled) activeCount += m_Config.Products.Count() - trader.Rules.Count();
+   rpc.Write(activeCount);
+   string outfit = "";
+   foreach (string garment: trader.Clothing) {
+    if (outfit != "") outfit += ",";
+    outfit += garment;
+   }
+   rpc.Write(outfit);
+  }
+  DDMTrader selected = m_EditorTraders.Get(request.Id);
+  int total = 0;
+  array<ref DDMProduct> pageItems = new array<ref DDMProduct>();
+  if (selected && !selected.Deleted) {
+   request.Filter.ToLower();
+   string category = request.Category;
+   category.ToLower();
+   int first = request.Page * DDMEditorProtocol.PAGE_SIZE;
+   foreach (DDMProduct product: m_Config.Products) {
+    if (request.ActiveOnly && !EditorAllows(selected.Zone, product.ClassName, 0)) continue;
+    if (request.Filter != "" && m_SearchKeys.Get(product.ClassName).IndexOf(request.Filter) < 0) continue;
+    string group = product.Category;
+    group.ToLower();
+    if (category != "" && category != group) continue;
+    if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(product);
+    total++;
+   }
+  }
+  rpc.Write(request.Page); rpc.Write(total); rpc.Write(pageItems.Count());
+  foreach (DDMProduct listing: pageItems) {
+   rpc.Write(listing.ClassName); rpc.Write(listing.Label); rpc.Write(listing.Category);
+   rpc.Write(listing.BaseBuy); rpc.Write(listing.Stock); rpc.Write(listing.Capacity);
+   DDMTraderRule policy = selected.Index.Get(listing.ClassName);
+   if (!policy) {
+    policy = new DDMTraderRule();
+    policy.Enabled = selected.DefaultEnabled;
+   }
+   rpc.Write(policy.Enabled); rpc.Write(policy.Buy); rpc.Write(policy.Sell);
+   rpc.Write(policy.BuyPrice); rpc.Write(policy.SellPrice); rpc.Write(policy.InitialStock); rpc.Write(policy.MaxStock); rpc.Write(policy.Dynamic);
+  }
+  rpc.Send(player, DDMEditorProtocol.SNAPSHOT, true, sender);
+ }
 };

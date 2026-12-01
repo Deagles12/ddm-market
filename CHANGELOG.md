@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.6.0 development
+
+- Added bounded demand statistics, configurable prices, coordinated orders, market bulletin and price history.
+- Added offline Central Economy configuration generation, four presets, Expansion import and a read-only recovery report.
+- Added the F7 Market Editor with an independent SteamID64 allowlist, delayed placement, male and female trader models, persistent trader files and per-trader quote revisions.
+- Added trader assortments, per-item buy/sell flags, price and capacity overrides, category toggles and additions from hands or classname.
+- The bundled editor and regular market do not require CF or VPP. Server and clients must use the same PBO protocol version.

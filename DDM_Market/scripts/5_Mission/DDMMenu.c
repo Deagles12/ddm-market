@@ -200,7 +200,7 @@ class DDMMenu extends UIScriptedMenu {
   }
   m_CartSummary.SetText(string.Format("BASKET %1/%2 | EST. %3 CR | %4", m_Cart.Count(), DDMProtocol.MAX_CART, total, contents));
   if (m_SellBulk) m_SellBulk.Enable(!m_Waiting && m_Snapshot && m_Snapshot.AllowSell && m_Loot.Count() > 0);
-  m_CartAdd.Enable(active && row && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
+  m_CartAdd.Enable(active && row && row.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
   m_CartClear.Enable(!m_Waiting && m_Cart.Count() > 0);
   m_CartCheckout.Enable(active && m_Cart.Count() > 0 && total <= m_Snapshot.Balance);
  }
@@ -273,12 +273,12 @@ class DDMMenu extends UIScriptedMenu {
   }
   bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0;
   if (m_PreviewButton) m_PreviewButton.Enable(active);
-  m_Buy.Enable(active && m_Snapshot.AllowBuy && r.Stock > 0 && m_Snapshot.Balance >= r.Buy);
+  m_Buy.Enable(active && m_Snapshot.AllowBuy && r.CanBuy && r.Stock > 0 && m_Snapshot.Balance >= r.Buy);
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   ItemBase held = null;
   if (player) held = ItemBase.Cast(player.GetItemInHands());
   bool validHands = held && held.GetType() == r.ClassName && held.GetHealthLevel() == GameConstants.STATE_PRISTINE;
-  m_Sell.Enable(active && m_Snapshot.AllowSell && validHands && r.Stock < r.Capacity);
+  m_Sell.Enable(active && m_Snapshot.AllowSell && r.CanSell && validHands && r.Stock < r.TradeCapacity);
  }
  override bool OnClick(Widget w, int x, int y, int button) {
   if (!w) return false;
@@ -340,12 +340,12 @@ class DDMMenu extends UIScriptedMenu {
    m_Loot.Clear(); Rebuild(); return true;
   }
   DDMRow r = Selected();
-  if (name == "CartCheckout" && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy && m_Cart.Count() > 0 && CartTotal() <= m_Snapshot.Balance) { Send(DDMProtocol.CART, ""); return true; }
+  if (name == "CartCheckout" && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy && r.CanBuy && m_Cart.Count() > 0 && CartTotal() <= m_Snapshot.Balance) { Send(DDMProtocol.CART, ""); return true; }
   if (r && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0) {
-   if (name == "CartAdd" && m_Snapshot.AllowBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(r.ClassName) < r.Stock) { m_Cart.Insert(r.ClassName); m_CartRows.Set(r.ClassName, r); return true; }
+   if (name == "CartAdd" && m_Snapshot.AllowBuy && r.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(r.ClassName) < r.Stock) { m_Cart.Insert(r.ClassName); m_CartRows.Set(r.ClassName, r); return true; }
    if (name == "PreviewButton") { ShowPreview(r); return true; }
-   if (name == "Buy" && m_Snapshot.AllowBuy) { Send(DDMProtocol.BUY, r.ClassName); return true; }
-   if (name == "Sell" && m_Snapshot.AllowSell) { Send(DDMProtocol.SELL, r.ClassName); return true; }
+   if (name == "Buy" && m_Snapshot.AllowBuy && r.CanBuy) { Send(DDMProtocol.BUY, r.ClassName); return true; }
+   if (name == "Sell" && m_Snapshot.AllowSell && r.CanSell) { Send(DDMProtocol.SELL, r.ClassName); return true; }
   }
   return super.OnClick(w, x, y, button);
  }

@@ -1,3 +1,11 @@
+Market Editor, 2026-12-01
+Offline: 59 checks passed (Python unittest).
+Studio build 20261201-212647-70306dd1. Exact release PBO compiled World and Mission on DayZ 1.30 and reached player-connect readiness on vanilla port 2557. Two enabled trader files restored only one actor each with the configured position and facing. Latest launch also restored them after restart.
+The same release PBO reached player-connect readiness with CF and VPP on port 2567. It loaded the previous test profile with Items.json and Ledger.json intact. Screwdriver stock was 2, the disabled trader remained disabled at revision 4, and no Pending marker remained.
+Instrumented local build 20261201-212626-a1b24864 bypassed the UI and exercised the real server methods: create and transform, catalog append, buy-only rule and localized revision, move, disable and stock preservation all passed. The instrumented build is not the release PBO.
+Unverified: client F7 interaction end to end, denied RPC from a connected unlisted Steam account, cancellation/disconnect during a live countdown, second-client NPC replication and attempted removal of clothing, and client Add From Hands. See RUNTIME_CHECKLIST.md.
+Living Economy generator: 2,209 CfgVehicles records exported from actual Sakhal; all four presets produced valid candidates with 859 items.
+
 DDM Market development build, 2026-12-01
 Offline: 48 checks passed (Python unittest), and the Config 5 example passed validation.
 DayZ Mod Studio 2.3.7: 20261201-205328-ca36d810 built, installed and serverReady in the isolated Sakhal mission.

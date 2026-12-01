@@ -9,7 +9,8 @@ class DDMActionTrade extends ActionInteractBase {
  }
  override bool ActionCondition(PlayerBase player, ActionTarget target, ItemBase item) {
   if (!player || !target || !target.GetObject()) return false;
-  return target.GetObject().IsKindOf("DDM_TradeTerminal") && player.IsAlive() && !player.IsUnconscious();
+  Object actor = target.GetObject();
+  return (actor.IsKindOf("DDM_TradeTerminal") || actor.IsKindOf("DDM_TraderMale") || actor.IsKindOf("DDM_TraderFemale")) && player.IsAlive() && !player.IsUnconscious();
  }
  override void OnExecuteClient(ActionData action_data) {
   if (action_data && action_data.m_Player && ActionCondition(action_data.m_Player, action_data.m_Target, null)) action_data.m_Player.DDMOpenRequested = true;
@@ -25,6 +26,7 @@ modded class PlayerBase {
  int DDMQuoteRevision;
  int DDMQuoteTime;
  int DDMQuoteZone;
+ int DDMQuoteZoneRevision;
  int DDMPage;
  int DDMSort;
  bool DDMInventoryOnly;
@@ -91,6 +93,8 @@ modded class PlayerBase {
     if (!ctx.Read(row.Slots) || row.Slots < 1 || row.Slots > 10000) return;
     if (!ctx.Read(row.Owned) || !ctx.Read(row.Sellable) || row.Owned < 0 || row.Sellable < 0 || row.Sellable > row.Owned) return;
     if (!ctx.Read(historyCount) || historyCount < 0 || historyCount > DDMProtocol.MAX_HISTORY) return;
+    if (!ctx.Read(row.CanBuy) || !ctx.Read(row.CanSell) || !ctx.Read(row.TradeCapacity)) return;
+    if (row.TradeCapacity < 1 || row.TradeCapacity > row.Capacity) return;
     if (!ctx.Read(row.BuyFloor) || !ctx.Read(row.BuyCeiling) || !ctx.Read(row.StableBuy) || !ctx.Read(row.RequestedByOrder)) return;
     if (row.BuyFloor < 2 || row.BuyCeiling < row.BuyFloor || row.BuyCeiling > DDMProtocol.MAX_PRICE) return;
     for (int h = 0; h < historyCount; h++) {
