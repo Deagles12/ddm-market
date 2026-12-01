@@ -25,12 +25,12 @@ FrameWidgetClass DDMRoot {
   TextWidgetClass History { position 0.03 0.635 size 0.94 0.03 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" ignorepointer 1 }
   ButtonWidgetClass Buy { position 0.03 0.67 size 0.45 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY ONE" }
   ButtonWidgetClass Sell { position 0.52 0.67 size 0.45 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL FROM HANDS" }
-  TextWidgetClass CartSummary { position 0.03 0.74 size 0.94 0.085 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BASKET EMPTY" wrap 1 ignorepointer 1 }
+  TextWidgetClass CartSummary { position 0.03 0.74 size 0.94 0.085 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BASKET EMPTY" ignorepointer 1 }
   ButtonWidgetClass SelectLoot { position 0.69 0.34 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELECT LOOT" }
   ButtonWidgetClass SellBulk { position 0.69 0.405 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL SELECTED LOOT" }
   ButtonWidgetClass CartAdd { position 0.03 0.84 size 0.28 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ADD TO BASKET" }
   ButtonWidgetClass CartClear { position 0.33 0.84 size 0.22 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLEAR" }
   ButtonWidgetClass CartCheckout { position 0.57 0.84 size 0.4 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CHECKOUT" }
-  TextWidgetClass Status { position 0.03 0.93 size 0.94 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Connecting..." wrap 1 ignorepointer 1 }
+  TextWidgetClass Status { position 0.03 0.93 size 0.94 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Connecting..." ignorepointer 1 }
  }
 }

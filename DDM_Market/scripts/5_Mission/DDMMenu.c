@@ -45,7 +45,7 @@ class DDMMenu extends UIScriptedMenu {
  protected string m_SelectedClass;
  override Widget Init() {
   layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/market.layout");
-  if (!layoutRoot) return null;
+  if (!layoutRoot) { Print("[DDM UI] Failed to load Market layout"); return null; }
   m_CartSummary = TextWidget.Cast(layoutRoot.FindAnyWidget("CartSummary"));
   m_InventoryValue = TextWidget.Cast(layoutRoot.FindAnyWidget("InventoryValue"));
   m_SellBulk = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellBulk"));
@@ -76,12 +76,19 @@ class DDMMenu extends UIScriptedMenu {
  }
  override void OnShow() {
   super.OnShow();
+  if (!m_List || !m_Status) return;
+  layoutRoot.Show(true);
+  Print("[DDM UI] Market opened");
   PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
   if (p) m_Revision = p.DDMClientRevision;
   Send(DDMProtocol.REFRESH, "");
  }
  override void OnHide() {
-  ClearPreview(); m_Cart.Clear(); m_CartRows.Clear(); m_Loot.Clear();
+  Print("[DDM UI] Market closed");
+  ClearPreview();
+  if (m_Cart) m_Cart.Clear();
+  if (m_CartRows) m_CartRows.Clear();
+  if (m_Loot) m_Loot.Clear();
   super.OnHide();
  }
  void ~DDMMenu() { ClearPreview(); }

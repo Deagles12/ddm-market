@@ -16,7 +16,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 
  override Widget Init() {
   layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/editor.layout");
-  if (!layoutRoot) return null;
+  if (!layoutRoot) { Print("[DDM UI] Failed to load Editor layout"); return null; }
   m_Traders = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Traders"));
   m_Items = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Items"));
   m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
@@ -29,6 +29,9 @@ class DDMEditorMenu extends UIScriptedMenu {
 
  override void OnShow() {
   super.OnShow();
+  if (!m_Status || !m_Traders || !m_Items) return;
+  layoutRoot.Show(true);
+  Print("[DDM UI] Editor opened");
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   if (!player) return;
   m_Seen = player.DDMEditorClientRevision;
@@ -36,8 +39,14 @@ class DDMEditorMenu extends UIScriptedMenu {
   Send(DDMEditorProtocol.LIST);
  }
 
+ override void OnHide() {
+  Print("[DDM UI] Editor closed");
+  super.OnHide();
+ }
+
  override void Update(float timeslice) {
   super.Update(timeslice);
+  if (!m_Status || !m_Traders || !m_Items) return;
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   if (!player || !player.IsAlive() || player.IsUnconscious() || GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
   if (m_Seen == player.DDMEditorClientRevision) return;
