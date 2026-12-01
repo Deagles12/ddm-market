@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <WidgetStyles>
     <Widget Name="TextListboxWidget">
         <Style Name="DDM_Mono" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="0">
@@ -13,6 +13,130 @@
             <State Name="Highlight">
                 <Item Name="Highlight" Image="selection" />
                 <Item Name="ScrollBarCenter" Image="scroll" />
+            </State>
+        </Style>
+    </Widget>
+    <Widget Name="ButtonWidget">
+        <Style Name="DDMFrame" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_normal" />
+                <Item Name="Top" Image="edge_normal" />
+                <Item Name="RightTop" Image="edge_normal" />
+                <Item Name="Right" Image="edge_normal" />
+                <Item Name="RightBottom" Image="edge_normal" />
+                <Item Name="Bottom" Image="edge_normal" />
+                <Item Name="LeftBottom" Image="edge_normal" />
+                <Item Name="Left" Image="edge_normal" />
+                <Item Name="Center" Image="fill_normal" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="LeftTop" Image="edge_active" />
+                <Item Name="Top" Image="edge_active" />
+                <Item Name="RightTop" Image="edge_active" />
+                <Item Name="Right" Image="edge_active" />
+                <Item Name="RightBottom" Image="edge_active" />
+                <Item Name="Bottom" Image="edge_active" />
+                <Item Name="LeftBottom" Image="edge_active" />
+                <Item Name="Left" Image="edge_active" />
+                <Item Name="Center" Image="fill_active" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="LeftTop" Image="edge_hover" />
+                <Item Name="Top" Image="edge_hover" />
+                <Item Name="RightTop" Image="edge_hover" />
+                <Item Name="Right" Image="edge_hover" />
+                <Item Name="RightBottom" Image="edge_hover" />
+                <Item Name="Bottom" Image="edge_hover" />
+                <Item Name="LeftBottom" Image="edge_hover" />
+                <Item Name="Left" Image="edge_hover" />
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="edge_hover" />
+                <Item Name="Top" Image="edge_hover" />
+                <Item Name="RightTop" Image="edge_hover" />
+                <Item Name="Right" Image="edge_hover" />
+                <Item Name="RightBottom" Image="edge_hover" />
+                <Item Name="Bottom" Image="edge_hover" />
+                <Item Name="LeftBottom" Image="edge_hover" />
+                <Item Name="Left" Image="edge_hover" />
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="edge_disabled" />
+                <Item Name="Top" Image="edge_disabled" />
+                <Item Name="RightTop" Image="edge_disabled" />
+                <Item Name="Right" Image="edge_disabled" />
+                <Item Name="RightBottom" Image="edge_disabled" />
+                <Item Name="Bottom" Image="edge_disabled" />
+                <Item Name="LeftBottom" Image="edge_disabled" />
+                <Item Name="Left" Image="edge_disabled" />
+                <Item Name="Center" Image="fill_disabled" />
+            </State>
+        </Style>
+    </Widget>
+    <Widget Name="EditBoxWidget">
+        <Style Name="DDMFrame" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_normal" />
+                <Item Name="Top" Image="edge_normal" />
+                <Item Name="RightTop" Image="edge_normal" />
+                <Item Name="Right" Image="edge_normal" />
+                <Item Name="RightBottom" Image="edge_normal" />
+                <Item Name="Bottom" Image="edge_normal" />
+                <Item Name="LeftBottom" Image="edge_normal" />
+                <Item Name="Left" Image="edge_normal" />
+                <Item Name="Center" Image="fill_normal" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="edge_hover" />
+                <Item Name="Top" Image="edge_hover" />
+                <Item Name="RightTop" Image="edge_hover" />
+                <Item Name="Right" Image="edge_hover" />
+                <Item Name="RightBottom" Image="edge_hover" />
+                <Item Name="Bottom" Image="edge_hover" />
+                <Item Name="LeftBottom" Image="edge_hover" />
+                <Item Name="Left" Image="edge_hover" />
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="edge_disabled" />
+                <Item Name="Top" Image="edge_disabled" />
+                <Item Name="RightTop" Image="edge_disabled" />
+                <Item Name="Right" Image="edge_disabled" />
+                <Item Name="RightBottom" Image="edge_disabled" />
+                <Item Name="Bottom" Image="edge_disabled" />
+                <Item Name="LeftBottom" Image="edge_disabled" />
+                <Item Name="Left" Image="edge_disabled" />
+                <Item Name="Center" Image="fill_disabled" />
+            </State>
+        </Style>
+    </Widget>
+    <Widget Name="PanelWidget">
+        <Style Name="DDMPanel" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_panel" />
+                <Item Name="Top" Image="edge_panel" />
+                <Item Name="RightTop" Image="edge_panel" />
+                <Item Name="Right" Image="edge_panel" />
+                <Item Name="RightBottom" Image="edge_panel" />
+                <Item Name="Bottom" Image="edge_panel" />
+                <Item Name="LeftBottom" Image="edge_panel" />
+                <Item Name="Left" Image="edge_panel" />
+                <Item Name="Center" Image="fill_panel" />
+            </State>
+        </Style>
+        <Style Name="DDMActive" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_active" />
+                <Item Name="Top" Image="edge_active" />
+                <Item Name="RightTop" Image="edge_active" />
+                <Item Name="Right" Image="edge_active" />
+                <Item Name="RightBottom" Image="edge_active" />
+                <Item Name="Bottom" Image="edge_active" />
+                <Item Name="LeftBottom" Image="edge_active" />
+                <Item Name="Left" Image="edge_active" />
+                <Item Name="Center" Image="fill_active" />
             </State>
         </Style>
     </Widget>

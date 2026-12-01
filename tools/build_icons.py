@@ -36,6 +36,13 @@ ICONS = {
 SIZE = 32
 SCALE = 4
 COLORS = {"heart": (238,132,143,255), "ammo": (224,191,130,255)}
+SURFACES = {
+    "normal": ((78, 82, 87), (31, 34, 38)),
+    "hover": ((154, 161, 169), (45, 50, 55)),
+    "active": ((211, 216, 223), (55, 61, 67)),
+    "disabled": ((58, 62, 67), (26, 29, 32)),
+    "panel": ((79, 83, 89), (25, 28, 31)),
+}
 
 
 def atlas(path):
@@ -65,12 +72,20 @@ def atlas(path):
     swatch = ImageDraw.Draw(texture)
     swatch.rectangle((228,100,235,107), fill=(36,36,36,255))
     swatch.rectangle((244,100,251,107), fill=(75,75,75,255))
+    tiles = {}
+    for index, (state, colors) in enumerate(SURFACES.items()):
+        for row, (prefix, rgb) in enumerate(zip(("edge", "fill"), colors)):
+            x, y = 164 + index * 16, 112 + row * 8
+            swatch.rectangle((x, y, x + 3, y + 3), fill=(*rgb, 255))
+            tiles[f"{prefix}_{state}"] = (x + 1, y + 1)
     texture.save(path/"ddm_icons.edds",format="DDS",pixel_format="DXT5")
     lines = ['ImageSetClass {',' Name "ddm_icons"',' RefSize 256 128',' Textures {','  ImageSetTextureClass {','   mpix 1','   path "DDM_Market/gui/ddm_icons.edds"','  }',' }',' Images {']
     for i,name in enumerate(ICONS):
         lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {i%8*SIZE} {i//8*SIZE}',f'   Size {SIZE} {SIZE}','   Flags 0','  }']
     for name,x in (("selection",228),("scroll",244)):
         lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {x} 100','   Size 8 8','   Flags 0','  }']
+    for name, (x, y) in tiles.items():
+        lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {x} {y}','   Size 1 1','   Flags 0','  }']
     lines += [' }','}']
     (path/"ddm_icons.imageset").write_text("\n".join(lines)+"\n",encoding="ascii")
 
