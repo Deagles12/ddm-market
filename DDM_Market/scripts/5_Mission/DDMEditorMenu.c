@@ -1,5 +1,6 @@
 class DDMEditorMenu extends UIScriptedMenu {
  protected TextListboxWidget m_Traders;
+ protected ref DDMIconRack m_Icons;
  protected TextListboxWidget m_Items;
  protected TextWidget m_Status;
  protected TextWidget m_SelectedLabel;
@@ -23,6 +24,16 @@ class DDMEditorMenu extends UIScriptedMenu {
   m_SelectedLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SelectedLabel"));
   Widget body = layoutRoot.FindAnyWidget("Body");
   if (body) body.Show(false);
+  m_Icons = new DDMIconRack(layoutRoot);
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Filter"), "Apply search and category filters");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Advanced"), "Show prices and stock limits");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Create"), "Create trader at your position");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Delete"), "Delete selected trader");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddClass"), "Add selected classname");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddHands"), "Add item held in hands");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close editor");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
   SetAdvanced(false);
   return layoutRoot;
  }
@@ -46,6 +57,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 
  override void Update(float timeslice) {
   super.Update(timeslice);
+  if (m_Icons) m_Icons.Hover(null);
   if (!m_Status || !m_Traders || !m_Items) return;
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   if (!player || !player.IsAlive() || player.IsUnconscious() || GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }

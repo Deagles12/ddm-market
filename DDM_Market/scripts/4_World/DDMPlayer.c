@@ -63,7 +63,7 @@ modded class PlayerBase {
    if (!ctx.Read(snap.Token) || !ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell) || !ctx.Read(snap.Page) || !ctx.Read(snap.Total) || !ctx.Read(snap.Balance) || !ctx.Read(snap.Status)) return;
    if (snap.Page < 0 || snap.Total < 0 || snap.Total > DDMProtocol.MAX_PRODUCTS) return;
    if (!ctx.Read(snap.CartDelivered) || snap.CartDelivered < 0 || snap.CartDelivered > DDMProtocol.MAX_CART) return;
-   if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory)) return;
+   if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory) || !ctx.Read(snap.ShowDemand)) return;
    int inventoryCount; if (!ctx.Read(snap.InventoryValue) || !ctx.Read(inventoryCount) || inventoryCount < 0 || inventoryCount > DDMProtocol.MAX_INVENTORY_ROWS) return;
    for (int k = 0; k < inventoryCount; k++) { DDMInventoryRow inv = new DDMInventoryRow(); if (!ctx.Read(inv.ClassName) || !ctx.Read(inv.Label) || !ctx.Read(inv.Count) || !ctx.Read(inv.Price) || !ctx.Read(inv.Protected) || !ctx.Read(inv.Equipped) || !ctx.Read(inv.Sellable)) return; if (inv.ClassName.Length() > 80 || inv.Count < 1 || inv.Count > 10000 || inv.Sellable < 0 || inv.Sellable > inv.Count || inv.Price < 0) return; snap.Inventory.Insert(inv); }
    int orderCount;

@@ -1,6 +1,6 @@
 class DDMProtocol {
- static const int REQUEST = 87439440;
- static const int SNAPSHOT = 87439441;
+ static const int REQUEST = 87439444;
+ static const int SNAPSHOT = 87439445;
  static const int REFRESH = 0;
  static const int BUY = 1;
  static const int SELL = 2;
@@ -241,6 +241,7 @@ class DDMSnapshot {
  int Balance;
  string Status;
  int CartDelivered;
+ bool ShowDemand;
 
  bool Favorites;
  bool SmartInventory;

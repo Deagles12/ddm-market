@@ -493,7 +493,8 @@ class DDMServer {
   rpc.Write(page); rpc.Write(total); rpc.Write(balance); rpc.Write(status); rpc.Write(cartDelivered);
   bool showFavorites = player.DDMQuoteToken > 0 && m_Config.Favorites;
   bool showInventory = player.DDMQuoteToken > 0 && m_Config.SmartInventory;
-  rpc.Write(showFavorites); rpc.Write(showInventory);
+  bool showDemand = player.DDMQuoteToken > 0 && (m_Config.DynamicDemand || m_Config.MarketIntelligence || m_Config.SmartInventory);
+  rpc.Write(showFavorites); rpc.Write(showInventory); rpc.Write(showDemand);
   rpc.Write(inventoryValue); rpc.Write(inventoryRows.Count());
   foreach (DDMInventoryRow inv: inventoryRows) { rpc.Write(inv.ClassName); rpc.Write(inv.Label); rpc.Write(inv.Count); rpc.Write(inv.Price); rpc.Write(inv.Protected); rpc.Write(inv.Equipped); rpc.Write(inv.Sellable); }
   WriteOrders(rpc, a, zone, showOrders);

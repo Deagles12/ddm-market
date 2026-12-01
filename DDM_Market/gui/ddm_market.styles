@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WidgetStyles>
+    <Widget Name="TextListboxWidget">
+        <Style Name="DDM_Mono" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="0">
+            <State Name="Normal">
+                <Item Name="Highlight" Image="selection" />
+                <Item Name="ScrollBarCenter" Image="scroll" />
+            </State>
+            <State Name="Focus">
+                <Item Name="Highlight" Image="selection" />
+                <Item Name="ScrollBarCenter" Image="scroll" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="Highlight" Image="selection" />
+                <Item Name="ScrollBarCenter" Image="scroll" />
+            </State>
+        </Style>
+    </Widget>
+</WidgetStyles>

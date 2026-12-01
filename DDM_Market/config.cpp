@@ -7,6 +7,8 @@ class CfgMods {
   inputs="DDM_Market/inputs.xml";
   dependencies[]={"Game","World","Mission"};
   class defs {
+   class imageSets { files[]={"DDM_Market/gui/ddm_icons.imageset"}; };
+   class widgetStyles { files[]={"DDM_Market/gui/ddm_market.styles"}; };
    class gameScriptModule { value=""; files[]={"DDM_Market/scripts/3_Game"}; };
    class worldScriptModule { value=""; files[]={"DDM_Market/scripts/4_World"}; };
    class missionScriptModule { value=""; files[]={"DDM_Market/scripts/5_Mission"}; };
