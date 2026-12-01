@@ -5,16 +5,18 @@ FrameWidgetClass DDMRoot {
   TextWidgetClass Title { position 0.03 0.025 size 0.55 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MARKET / FIELD EXCHANGE" font "gui/fonts/MetronBook" color 0.9 0.94 0.85 1 ignorepointer 1 }
   TextWidgetClass Balance { position 0.61 0.025 size 0.25 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CREDITS --" "text halign" right color 0.65 0.85 0.55 1 ignorepointer 1 }
   ButtonWidgetClass Close { position 0.89 0.025 size 0.08 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "X" }
-  EditBoxWidgetClass Search { position 0.03 0.12 size 0.69 0.075 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass Refresh { position 0.75 0.12 size 0.22 0.075 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "REFRESH" }
-  ButtonWidgetClass FavoritesView { position 0.30 0.205 size 0.19 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITES" }
-  TextWidgetClass Header { position 0.03 0.21 size 0.26 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATALOG / PRICE / STOCK" color 0.65 0.72 0.64 1 ignorepointer 1 }
-  TextWidgetClass InventoryValue { position 0.03 0.235 size 0.46 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY VALUE --" color 0.72 0.82 0.66 1 ignorepointer 1 }
-  ButtonWidgetClass Sort { position 0.52 0.225 size 0.20 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SORT: PRICE" }
-  ButtonWidgetClass Favorite { position 0.75 0.225 size 0.22 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITE" }
+  ButtonWidgetClass OverviewTab { position 0.03 0.095 size 0.18 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "OVERVIEW" }
+  ButtonWidgetClass MarketTab { position 0.22 0.095 size 0.18 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MARKET" }
+  ButtonWidgetClass InventoryView { position 0.41 0.095 size 0.18 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY" }
+  ButtonWidgetClass OrdersTab { position 0.60 0.095 size 0.18 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ORDERS" }
+  ButtonWidgetClass FavoritesView { position 0.79 0.095 size 0.18 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITES" }
+  EditBoxWidgetClass Search { position 0.03 0.145 size 0.69 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  ButtonWidgetClass Refresh { position 0.75 0.145 size 0.22 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "REFRESH" }
+  TextWidgetClass InventoryValue { position 0.03 0.205 size 0.25 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY VALUE --" color 0.72 0.82 0.66 1 ignorepointer 1 }
+  ButtonWidgetClass Sort { position 0.48 0.205 size 0.23 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SORT: PRICE" }
+  ButtonWidgetClass Favorite { position 0.75 0.205 size 0.22 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITE" }
   TextListboxWidgetClass Catalog { position 0.03 0.27 size 0.64 0.26 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style Default }
   ItemPreviewWidgetClass Preview { position 0.68 0.60 size 0.15 0.14 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1 }
-  ButtonWidgetClass InventoryView { position 0.69 0.27 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY" }
   ButtonWidgetClass PreviewButton { position 0.69 0.47 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "LOAD 3D PREVIEW" }
   ButtonWidgetClass Prev { position 0.03 0.54 size 0.12 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PREV" }
   TextWidgetClass PageLabel { position 0.18 0.54 size 0.64 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PAGE 1" "text halign" center ignorepointer 1 }

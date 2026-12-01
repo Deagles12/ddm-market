@@ -7,7 +7,7 @@ from check_config import validate
 def migrate(config, ledger, allow_remove=False, allow_clamp=False):
     errors=validate(config)
     if errors: raise ValueError('; '.join(errors))
-    if not isinstance(ledger,dict) or ledger.get('Version')!=1 or ledger.get('Pending','')!='':
+    if not isinstance(ledger,dict) or ledger.get('Version') not in (1,2,3) or ledger.get('Pending','')!='':
         raise ValueError('Unsupported ledger or unresolved transaction')
     rev=ledger.get('Revision')
     if type(rev) is not int or not 1<=rev<1999999999: raise ValueError('Invalid revision')
@@ -40,7 +40,19 @@ def migrate(config, ledger, allow_remove=False, allow_clamp=False):
                 if not allow_clamp: raise ValueError(f'{cls}: capacity below existing stock; requires --allow-clamp')
                 changes.append(f'Clamp {cls}: {count} -> {p["Capacity"]}');count=p['Capacity']
         result.append({'ClassName':cls,'Count':count})
-    return dict(ledger, Revision=rev+1, Stocks=result), changes
+    candidate = dict(ledger, Revision=rev+1, Stocks=result)
+    canonical = {p['ClassName'].casefold(): p['ClassName'] for p in config['Products']}
+    for field in ('History', 'DemandStats'):
+        if field in ledger:
+            candidate[field] = [dict(row, ClassName=canonical[row['ClassName'].casefold()])
+                                for row in ledger[field] if row['ClassName'].casefold() in canonical]
+    if 'Orders' in ledger:
+        candidate['Orders'] = [dict(order, ClassName=canonical[order['ClassName'].casefold()])
+                               for order in ledger['Orders'] if order['ClassName'].casefold() in canonical]
+        kept_orders = {order['Id'] for order in candidate['Orders']}
+        candidate['Contributions'] = [entry for entry in ledger.get('Contributions',[])
+                                      if entry['OrderId'] in kept_orders]
+    return candidate, changes
 
 
 def main():

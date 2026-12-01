@@ -64,7 +64,22 @@ modded class PlayerBase {
    if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory)) return;
    int inventoryCount; if (!ctx.Read(snap.InventoryValue) || !ctx.Read(inventoryCount) || inventoryCount < 0 || inventoryCount > DDMProtocol.MAX_INVENTORY_ROWS) return;
    for (int k = 0; k < inventoryCount; k++) { DDMInventoryRow inv = new DDMInventoryRow(); if (!ctx.Read(inv.ClassName) || !ctx.Read(inv.Label) || !ctx.Read(inv.Count) || !ctx.Read(inv.Price) || !ctx.Read(inv.Protected) || !ctx.Read(inv.Equipped) || !ctx.Read(inv.Sellable)) return; if (inv.ClassName.Length() > 80 || inv.Count < 1 || inv.Count > 10000 || inv.Sellable < 0 || inv.Sellable > inv.Count || inv.Price < 0) return; snap.Inventory.Insert(inv); }
-   bool hasOrder; if (!ctx.Read(hasOrder)) return; if (hasOrder && (!ctx.Read(snap.Order) || !ctx.Read(snap.OrderTarget) || !ctx.Read(snap.OrderProgress) || !ctx.Read(snap.OrderReward) || snap.OrderTarget < 1 || snap.OrderProgress < 0 || snap.OrderProgress > snap.OrderTarget)) return;
+   int orderCount;
+   if (!ctx.Read(orderCount) || orderCount < 0 || orderCount > 5) return;
+   for (int o = 0; o < orderCount; o++) {
+    DDMOrderView order = new DDMOrderView();
+    if (!ctx.Read(order.Label) || !ctx.Read(order.Target) || !ctx.Read(order.Progress) || !ctx.Read(order.Reward)) return;
+    if (!ctx.Read(order.Participants) || !ctx.Read(order.Personal) || !ctx.Read(order.MinutesLeft)) return;
+    if (order.Target < 1 || order.Progress < 0 || order.Progress > order.Target || order.Reward < 0) return;
+    snap.Orders.Insert(order);
+   }
+   int bulletinCount;
+   if (!ctx.Read(bulletinCount) || bulletinCount < 0 || bulletinCount > 13) return;
+   for (int k2 = 0; k2 < bulletinCount; k2++) {
+    string newsLine;
+    if (!ctx.Read(newsLine) || newsLine.Length() > 160) return;
+    snap.Bulletin.Insert(newsLine);
+   }
    if (snap.InventoryValue < 0 || snap.InventoryValue > DDMProtocol.MAX_MONEY) return;
    if (!ctx.Read(rowCount) || rowCount < 0 || rowCount > DDMProtocol.MAX_ROWS) return;
    for (int i = 0; i < rowCount; i++) {
@@ -76,9 +91,11 @@ modded class PlayerBase {
     if (!ctx.Read(row.Slots) || row.Slots < 1 || row.Slots > 10000) return;
     if (!ctx.Read(row.Owned) || !ctx.Read(row.Sellable) || row.Owned < 0 || row.Sellable < 0 || row.Sellable > row.Owned) return;
     if (!ctx.Read(historyCount) || historyCount < 0 || historyCount > DDMProtocol.MAX_HISTORY) return;
+    if (!ctx.Read(row.BuyFloor) || !ctx.Read(row.BuyCeiling) || !ctx.Read(row.StableBuy) || !ctx.Read(row.RequestedByOrder)) return;
+    if (row.BuyFloor < 2 || row.BuyCeiling < row.BuyFloor || row.BuyCeiling > DDMProtocol.MAX_PRICE) return;
     for (int h = 0; h < historyCount; h++) {
      int historicalPrice;
-     if (!ctx.Read(historicalPrice) || historicalPrice < 1 || historicalPrice > 125000) return;
+     if (!ctx.Read(historicalPrice) || historicalPrice < 1 || historicalPrice > DDMProtocol.MAX_PRICE) return;
      row.History.Insert(historicalPrice);
     }
     snap.Rows.Insert(row);

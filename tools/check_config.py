@@ -11,12 +11,28 @@ def validate(c):
     def label(v,n): return isinstance(v,str) and 0<len(v)<=n
     def pos(v): return isinstance(v,list) and len(v)==3 and all(number(x,-1e7,1e7) for x in v) and any(v)
     if not isinstance(c,dict): return ['Root must be an object']
-    check(c.get('Version') in (1,2,3,4,5),'Version must be 1, 2, 3, 4 or 5')
+    check(c.get('Version') in (1,2,3,4,5,6),'Version must be 1, 2, 3, 4, 5 or 6')
     check(type(c.get('Enabled')) is bool,'Enabled must be boolean')
     check(integer(c.get('StartingBalance'),0,10_000_000),'Invalid StartingBalance')
     check(type(c.get('Favorites',True)) is bool,'Favorites must be boolean')
-    for flag in ('SmartInventory','CommunityOrders','MarketIntelligence'):
+    for flag in ('SmartInventory','CommunityOrders','MarketIntelligence','DynamicDemand','MarketBulletin'):
         check(type(c.get(flag,False)) is bool,f'{flag} must be boolean')
+    settings=c.get('Demand', {})
+    check(isinstance(settings,dict),'Demand must be an object')
+    if isinstance(settings,dict):
+        weights=[settings.get(key,default) for key,default in
+                 [('StockWeight',35),('TurnoverWeight',35),('BuyerWeight',15),('ShortageWeight',15)]]
+        check(all(integer(v,0,100) for v in weights) and sum(weights)==100, 'Demand weights must sum to 100')
+        for key, default, lower, upper in (
+            ('WindowMinutes',60,5,1440),('PriceInterval',5,1,1440),('MinPercent',75,10,100),
+            ('MaxPercent',175,100,200),('ScorePriceImpact',75,0,100),('MaxStepPercent',5,1,25),
+            ('SellPercent',60,10,95)):
+            check(integer(settings.get(key,default),lower,upper), f'Invalid Demand.{key}')
+    for key, default, lower, upper in (
+        ('OrderLifetimeMinutes',1440,30,10080),('OrderMaxActive',3,1,5),
+        ('OrderMaxContribution',10,1,1000),('OrderBudget',10000,1,10000000),
+        ('OrderMinDemand',35,0,100)):
+        check(integer(c.get(key,default),lower,upper),f'Invalid {key}')
     check(integer(c.get('HistoryIntervalMinutes',60),5,1440),'Invalid HistoryIntervalMinutes')
     check(integer(c.get('OrderIntervalMinutes',360),30,10080),'Invalid OrderIntervalMinutes')
     check(integer(c.get('OrderRewardPerItem',5),1,100000),'Invalid OrderRewardPerItem')
@@ -27,7 +43,7 @@ def validate(c):
     zones=c.get('Zones',[])
     if not isinstance(zones,list): errors.append('Zones must be an array'); zones=[]
     check(len(zones)<=64,'At most 64 zones')
-    zone_names=set(); allowed_categories=[]
+    zone_names=set(); allowed_categories=[]; trader_classes=[]
     for i,z in enumerate(zones):
         check(isinstance(z,dict) and label(z.get('Name'),80) and pos(z.get('Position')) and number(z.get('Radius'),1,30),f'Invalid zone {i}')
         if not isinstance(z,dict): continue
@@ -38,6 +54,13 @@ def validate(c):
         orientation=z.get('Orientation',[0,0,0]); check(isinstance(orientation,list) and len(orientation)==3 and all(number(a,-360,360) for a in orientation),f'Invalid terminal orientation in zone {i}')
         buy=z.get('AllowBuy',True); sell=z.get('AllowSell',True)
         check(type(buy) is bool and type(sell) is bool and (buy or sell),f'Invalid trading permissions in zone {i}')
+        assortment=z.get('Classes',[])
+        if not isinstance(assortment,list) or len(assortment)>10000 or not all(label(x,80) for x in assortment):
+            errors.append(f'Invalid class assortment in zone {i}')
+        elif len(set(assortment)) != len(assortment):
+            errors.append(f'Duplicate class in zone {i}')
+        else:
+            trader_classes.extend(assortment)
         cats=z.get('Categories',[])
         if not isinstance(cats,list) or len(cats)>64 or not all(label(x,40) for x in cats): errors.append(f'Invalid categories in zone {i}')
         else:
@@ -45,16 +68,23 @@ def validate(c):
     if c.get('Enabled') and not zones: check(pos(c.get('Position')),'Enabled requires a position or zones')
     products=c.get('Products'); seen=set()
     if not isinstance(products,list): return errors+['Products must be an array']
-    check(1<=len(products)<=2048,'Catalog must contain 1–2048 items')
+    check(1<=len(products)<=10000,'Catalog must contain 1–10000 items')
     for i,p in enumerate(products):
         if not isinstance(p,dict): errors.append(f'Product {i} must be an object'); continue
         cls=p.get('ClassName'); cap=p.get('Capacity'); stock=p.get('InitialStock'); cat=p.get('Category','General')
         check(label(cls,80) and label(p.get('Label'),80) and label(cat,40),f'Invalid product {i} names')
         if isinstance(cls,str):
             check(cls.casefold() not in seen,f'Duplicate class {cls}'); seen.add(cls.casefold())
+        floor=p.get('MinBuy',0); ceiling=p.get('MaxBuy',0)
+        check(integer(floor,0,200000) and floor!=1 and integer(ceiling,0,200000)
+              and (not floor or not ceiling or floor<=ceiling),f'Invalid price bounds for {cls}')
+        check(integer(p.get('SellPercent',0),0,95),f'Invalid sell percentage for {cls}')
         check(integer(p.get('BaseBuy'),10,100000) and integer(cap,1,10000) and type(stock) is int and type(cap) is int and 0<=stock<=cap,f'Invalid prices/stock for {cls}')
     available={p.get("Category","General").casefold() for p in products if isinstance(p,dict) and isinstance(p.get("Category","General"),str)}
     for category in set(allowed_categories)-available: errors.append(f"Unknown trader category: {category}")
+    product_classes={p.get('ClassName') for p in products if isinstance(p,dict) and isinstance(p.get('ClassName'),str)}
+    for cls in sorted(set(trader_classes)-product_classes):
+        errors.append(f'Unknown trader class: {cls}')
     return errors
 
 def main():

@@ -12,6 +12,7 @@ class DDMMenu extends UIScriptedMenu {
  protected Widget m_SelectLoot;
  protected bool m_FavoritesOnly;
  protected bool m_InventoryOnly;
+ protected int m_Tab;
  protected ButtonWidget m_InventoryView;
  protected int m_SortMode;
  protected ref array<string> m_Loot = new array<string>();
@@ -174,7 +175,10 @@ class DDMMenu extends UIScriptedMenu {
   int total = 0;
   foreach (string cartClass, DDMRow row: m_CartRows) {
    int count = CartCount(cartClass);
-   for (int i = 0; i < count; i++) total += DDMPrice.At(row.BaseBuy, Math.Max(0, row.Stock - i), row.Capacity);
+   for (int i = 0; i < count; i++) {
+    if (row.StableBuy) total += row.Buy;
+    else total += Math.Clamp(DDMPrice.At(row.BaseBuy, Math.Max(0, row.Stock - i), row.Capacity), row.BuyFloor, row.BuyCeiling);
+   }
   }
   return total;
  }
@@ -190,7 +194,10 @@ class DDMMenu extends UIScriptedMenu {
     if (n > 0) contents += item.Label + " x" + n.ToString() + "; ";
    }
   }
-  if (m_Snapshot && m_Snapshot.Order != "") contents += " | COMMUNITY ORDER " + m_Snapshot.Order + " " + m_Snapshot.OrderProgress.ToString() + "/" + m_Snapshot.OrderTarget.ToString() + " +" + m_Snapshot.OrderReward.ToString() + " CR/item";
+  if (m_Snapshot && m_Snapshot.Orders.Count() > 0) {
+   DDMOrderView firstOrder = m_Snapshot.Orders[0];
+   contents += string.Format(" | ORDER %1 %2/%3", firstOrder.Label, firstOrder.Progress, firstOrder.Target);
+  }
   m_CartSummary.SetText(string.Format("BASKET %1/%2 | EST. %3 CR | %4", m_Cart.Count(), DDMProtocol.MAX_CART, total, contents));
   if (m_SellBulk) m_SellBulk.Enable(!m_Waiting && m_Snapshot && m_Snapshot.AllowSell && m_Loot.Count() > 0);
   m_CartAdd.Enable(active && row && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
@@ -198,6 +205,7 @@ class DDMMenu extends UIScriptedMenu {
   m_CartCheckout.Enable(active && m_Cart.Count() > 0 && total <= m_Snapshot.Balance);
  }
  protected DDMRow Selected() {
+  if (m_Tab == 0 || m_Tab == 3) return null;
   int index = m_List.GetSelectedRow();
   if (!m_Snapshot || index < 0 || index >= m_Visible.Count()) return null;
   return m_Snapshot.Rows[m_Visible[index]];
@@ -207,6 +215,18 @@ class DDMMenu extends UIScriptedMenu {
   m_List.ClearItems(); m_Visible.Clear();
   int selected = 0;
   if (!m_Snapshot) return;
+  if (m_Tab == 0) {
+   foreach (string line: m_Snapshot.Bulletin) m_List.AddItem(line, null, 0);
+   if (m_Snapshot.Bulletin.Count() == 0) m_List.AddItem("Market bulletin has no entries.", null, 0);
+  }
+  if (m_Tab == 0 || m_Tab == 3) {
+   foreach (DDMOrderView order: m_Snapshot.Orders) {
+    m_List.AddItem(string.Format("%1 | %2/%3 | %4 players | %5 min", order.Label, order.Progress, order.Target, order.Participants, order.MinutesLeft), null, 0);
+    m_List.AddItem(string.Format("Your contribution: %1 | Potential bonus: %2 CR | Pool: %3 CR", order.Personal, order.Personal * order.Reward, order.Target * order.Reward), null, 0);
+   }
+   if (m_Tab == 3 && m_Snapshot.Orders.Count() == 0) m_List.AddItem("No active orders at this trader.", null, 0);
+   return;
+  }
   for (int i = 0; i < m_Snapshot.Rows.Count(); i++) {
    DDMRow r = m_Snapshot.Rows[i];
    if (m_FavoritesOnly && m_Favorites.Classes.Find(r.ClassName) == -1) continue;
@@ -221,7 +241,9 @@ class DDMMenu extends UIScriptedMenu {
    if (row.Trend > 0) tags += " UP";
    else if (row.Trend < 0) tags += " DOWN";
    if (m_InventoryOnly) tags += string.Format(" OWN %1 | SELLABLE %2", row.Owned, row.Sellable);
-   if (row.Demand >= 75) tags += " HIGH DEMAND";
+   if (row.RequestedByOrder) tags += " ORDER";
+   if (row.Demand >= 85) tags += " CRITICAL";
+   else if (row.Demand >= 65) tags += " HIGH";
    if (m_Snapshot.Favorites && m_Favorites.Classes.Find(row.ClassName) != -1) tags += " [FAV]";
    if (m_Loot.Find(row.ClassName) != -1) tags += " [TO SELL]";
    m_List.AddItem(string.Format("%1 | BUY %2 | SELL %3 | STOCK %4/%5", row.Label + tags + " [" + row.Category + "]", row.Buy, row.Sell, row.Stock, row.Capacity), null, 0);
@@ -275,20 +297,22 @@ class DDMMenu extends UIScriptedMenu {
    m_Page = 0; Send(DDMProtocol.REFRESH, "");
    return true;
   }
-  if (name == "InventoryView" && !m_Waiting && m_Snapshot && m_Snapshot.SmartInventory) {
-   m_InventoryOnly = !m_InventoryOnly;
-   if (m_InventoryOnly) m_InventoryView.SetText("CATALOG");
-   else m_InventoryView.SetText("INVENTORY");
-   m_Page = 0; Send(DDMProtocol.REFRESH, "");
-   return true;
-  }
-  if (name == "FavoritesView" && !m_Waiting && m_Snapshot && m_Snapshot.Favorites) {
-   m_FavoritesOnly = !m_FavoritesOnly;
-   ButtonWidget toggle = ButtonWidget.Cast(w);
-   if (toggle && m_FavoritesOnly) toggle.SetText("SHOW ALL");
-   else if (toggle) toggle.SetText("FAVORITES");
-   Rebuild();
-   return true;
+  if (!m_Waiting && m_Snapshot) {
+   int newTab = -1;
+   if (name == "OverviewTab") newTab = 0;
+   if (name == "MarketTab") newTab = 1;
+   if (name == "InventoryView" && m_Snapshot.SmartInventory) newTab = 2;
+   if (name == "OrdersTab") newTab = 3;
+   if (name == "FavoritesView" && m_Snapshot.Favorites) newTab = 4;
+   if (newTab >= 0 && newTab != m_Tab) {
+    m_Tab = newTab;
+    m_FavoritesOnly = m_Tab == 4;
+    m_InventoryOnly = m_Tab == 2;
+    m_Page = 0;
+    Rebuild();
+    if (m_Tab != 0 && m_Tab != 3) Send(DDMProtocol.REFRESH, "");
+    return true;
+   }
   }
   if (name == "Favorite" && !m_Waiting && m_Snapshot && m_Snapshot.Favorites) {
    DDMRow favoriteRow = Selected();
