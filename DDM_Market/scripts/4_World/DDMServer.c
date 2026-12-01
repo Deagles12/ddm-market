@@ -319,7 +319,7 @@ class DDMServer {
   if (!DeleteFile(JOURNAL) || FileExist(JOURNAL)) { m_Ready = false; Print("[DDM] Journal cleanup failed"); return false; }
   return true;
  }
- void Handle(PlayerBase player, PlayerIdentity sender, int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly) {
+ void Handle(PlayerBase player, PlayerIdentity sender, int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category) {
   if (!GetGame().IsServer() || !player || !sender || !player.GetIdentity()) return;
   if (sender.GetId() != player.GetIdentity().GetId()) return;
   int now = GetGame().GetTime();
@@ -334,7 +334,16 @@ class DDMServer {
   if (op == DDMProtocol.SELL_BULK && !m_Config.SmartInventory) { Reply(player, null, "Smart Inventory is disabled."); return; }
   DDMAccount a = Account(sender.GetId());
   if (!a) { Reply(player, null, "Storage error."); return; }
-  if (op == DDMProtocol.REFRESH) { player.DDMPage = page; player.DDMSort = sort; player.DDMInventoryOnly = inventoryOnly && m_Config.SmartInventory; player.DDMFilter = filter; player.DDMFilter.ToLower(); Reply(player, a, "Select a product. Sell pristine empty item from hands."); return; }
+  if (op == DDMProtocol.REFRESH) {
+   player.DDMPage = page;
+   player.DDMSort = sort;
+   player.DDMInventoryOnly = inventoryOnly && m_Config.SmartInventory;
+   player.DDMFilter = filter;
+   player.DDMFilter.ToLower();
+   player.DDMCategory = category;
+   Reply(player, a, "");
+   return;
+  }
   if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK) return;
   if (token <= 0 || token != player.DDMQuoteToken || player.DDMQuoteZone != zone || player.DDMQuoteZoneRevision != EditorZoneRevision(zone) || player.DDMQuoteRevision != m_State.Revision || now - player.DDMQuoteTime > 30000) {
    Reply(player, a, "Quote expired or stock changed. Review new prices."); return;
@@ -467,6 +476,7 @@ class DDMServer {
   if (player.DDMQuoteToken > 0 && m_Config.SmartInventory) BuildInventory(player, inventoryRows, inventoryByClass, inventoryValue);
   bool showOrders = player.DDMQuoteToken > 0 && m_Config.CommunityOrders;
   array<int> ordering = new array<int>();
+  array<string> categories = new array<string>();
   player.DDMQuotedClasses.Clear();
   if (player.DDMQuoteToken > 0) {
    balance = a.Balance;
@@ -474,6 +484,8 @@ class DDMServer {
     string search = m_SearchKeys.Get(product.ClassName);
     if (!AllowsProduct(zone, product)) continue;
     player.DDMQuotedClasses.Insert(product.ClassName);
+    if (categories.Count() < DDMProtocol.MAX_CATEGORIES && categories.Find(product.Category) == -1) categories.Insert(product.Category);
+    if (player.DDMCategory != "" && player.DDMCategory != product.Category) continue;
     if (player.DDMFilter != "" && search.IndexOf(player.DDMFilter) == -1) continue;
     if (player.DDMInventoryOnly && !inventoryByClass.Contains(product.ClassName)) continue;
     int score = ProductSortScore(product, player.DDMSort);
@@ -493,7 +505,8 @@ class DDMServer {
   rpc.Write(page); rpc.Write(total); rpc.Write(balance); rpc.Write(status); rpc.Write(cartDelivered);
   bool showFavorites = player.DDMQuoteToken > 0 && m_Config.Favorites;
   bool showInventory = player.DDMQuoteToken > 0 && m_Config.SmartInventory;
-  rpc.Write(showFavorites); rpc.Write(showInventory);
+  bool showDemand = player.DDMQuoteToken > 0 && (m_Config.DynamicDemand || m_Config.MarketIntelligence || m_Config.SmartInventory);
+  rpc.Write(showFavorites); rpc.Write(showInventory); rpc.Write(showDemand);
   rpc.Write(inventoryValue); rpc.Write(inventoryRows.Count());
   foreach (DDMInventoryRow inv: inventoryRows) { rpc.Write(inv.ClassName); rpc.Write(inv.Label); rpc.Write(inv.Count); rpc.Write(inv.Price); rpc.Write(inv.Protected); rpc.Write(inv.Equipped); rpc.Write(inv.Sellable); }
   WriteOrders(rpc, a, zone, showOrders);
@@ -532,6 +545,8 @@ class DDMServer {
    for (int h = 0; h < historyCount; h++) rpc.Write(p.PriceHistory[h].Price);
 
   }
+  rpc.Write(categories.Count());
+  foreach (string categoryName: categories) rpc.Write(categoryName);
   rpc.Send(player, DDMProtocol.SNAPSHOT, true, player.GetIdentity());
  }
  protected void SellBulk(PlayerBase player, DDMAccount account, int zone, array<string> classes) {

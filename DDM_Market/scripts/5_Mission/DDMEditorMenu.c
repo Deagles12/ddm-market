@@ -1,5 +1,6 @@
 class DDMEditorMenu extends UIScriptedMenu {
  protected TextListboxWidget m_Traders;
+ protected ref DDMIconRack m_Icons;
  protected TextListboxWidget m_Items;
  protected TextWidget m_Status;
  protected TextWidget m_SelectedLabel;
@@ -16,19 +17,32 @@ class DDMEditorMenu extends UIScriptedMenu {
 
  override Widget Init() {
   layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/editor.layout");
-  if (!layoutRoot) return null;
+  if (!layoutRoot) { Print("[DDM UI] Failed to load Editor layout"); return null; }
   m_Traders = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Traders"));
   m_Items = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Items"));
   m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
   m_SelectedLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SelectedLabel"));
   Widget body = layoutRoot.FindAnyWidget("Body");
   if (body) body.Show(false);
+  m_Icons = new DDMIconRack(layoutRoot);
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Filter"), "Apply search and category filters");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Advanced"), "Show prices and stock limits");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Create"), "Create trader at your position");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Delete"), "Delete selected trader");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddClass"), "Add selected classname");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddHands"), "Add item held in hands");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close editor");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
   SetAdvanced(false);
   return layoutRoot;
  }
 
  override void OnShow() {
   super.OnShow();
+  if (!m_Status || !m_Traders || !m_Items) return;
+  layoutRoot.Show(true);
+  Print("[DDM UI] Editor opened");
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   if (!player) return;
   m_Seen = player.DDMEditorClientRevision;
@@ -36,8 +50,15 @@ class DDMEditorMenu extends UIScriptedMenu {
   Send(DDMEditorProtocol.LIST);
  }
 
+ override void OnHide() {
+  Print("[DDM UI] Editor closed");
+  super.OnHide();
+ }
+
  override void Update(float timeslice) {
   super.Update(timeslice);
+  if (m_Icons) m_Icons.Hover(null);
+  if (!m_Status || !m_Traders || !m_Items) return;
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   if (!player || !player.IsAlive() || player.IsUnconscious() || GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
   if (m_Seen == player.DDMEditorClientRevision) return;

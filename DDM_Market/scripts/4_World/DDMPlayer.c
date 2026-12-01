@@ -31,15 +31,17 @@ modded class PlayerBase {
  int DDMSort;
  bool DDMInventoryOnly;
  string DDMFilter;
+ string DDMCategory;
  ref array<string> DDMQuotedClasses = new array<string>();
  ref DDMSnapshot DDMClientSnapshot;
  int DDMClientRevision;
- void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart = null, int sort = 0, bool inventoryOnly = false) {
+ void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category) {
   ScriptRPC rpc = new ScriptRPC();
   rpc.Write(op); rpc.Write(token); rpc.Write(cls); rpc.Write(page); rpc.Write(filter); rpc.Write(sort); rpc.Write(inventoryOnly);
   int count = 0; if (cart) count = cart.Count();
   rpc.Write(count);
   if (cart) { foreach (string entry: cart) rpc.Write(entry); }
+  rpc.Write(category);
   rpc.Send(this, DDMProtocol.REQUEST, true, null);
  }
  override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx) {
@@ -53,7 +55,9 @@ modded class PlayerBase {
    if (!ctx.Read(count) || count < 0 || count > DDMProtocol.MAX_CART || ((op == DDMProtocol.CART || op == DDMProtocol.SELL_BULK) && count == 0) || (op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && count != 0)) return;
    ref array<string> cart = new array<string>();
    for (int j = 0; j < count; j++) { string entry; if (!ctx.Read(entry) || entry == "" || entry.Length() > 80) return; cart.Insert(entry); }
-   DDMServer.Get().Handle(this, sender, op, token, cls, page, filter, cart, sort, inventoryOnly);
+   string category;
+   if (!ctx.Read(category) || category.Length() > 40) return;
+   DDMServer.Get().Handle(this, sender, op, token, cls, page, filter, cart, sort, inventoryOnly, category);
    return;
   }
   if (rpc_type == DDMProtocol.SNAPSHOT) {
@@ -63,7 +67,7 @@ modded class PlayerBase {
    if (!ctx.Read(snap.Token) || !ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell) || !ctx.Read(snap.Page) || !ctx.Read(snap.Total) || !ctx.Read(snap.Balance) || !ctx.Read(snap.Status)) return;
    if (snap.Page < 0 || snap.Total < 0 || snap.Total > DDMProtocol.MAX_PRODUCTS) return;
    if (!ctx.Read(snap.CartDelivered) || snap.CartDelivered < 0 || snap.CartDelivered > DDMProtocol.MAX_CART) return;
-   if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory)) return;
+   if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory) || !ctx.Read(snap.ShowDemand)) return;
    int inventoryCount; if (!ctx.Read(snap.InventoryValue) || !ctx.Read(inventoryCount) || inventoryCount < 0 || inventoryCount > DDMProtocol.MAX_INVENTORY_ROWS) return;
    for (int k = 0; k < inventoryCount; k++) { DDMInventoryRow inv = new DDMInventoryRow(); if (!ctx.Read(inv.ClassName) || !ctx.Read(inv.Label) || !ctx.Read(inv.Count) || !ctx.Read(inv.Price) || !ctx.Read(inv.Protected) || !ctx.Read(inv.Equipped) || !ctx.Read(inv.Sellable)) return; if (inv.ClassName.Length() > 80 || inv.Count < 1 || inv.Count > 10000 || inv.Sellable < 0 || inv.Sellable > inv.Count || inv.Price < 0) return; snap.Inventory.Insert(inv); }
    int orderCount;
@@ -103,6 +107,13 @@ modded class PlayerBase {
      row.History.Insert(historicalPrice);
     }
     snap.Rows.Insert(row);
+   }
+   int categoryCount;
+   if (!ctx.Read(categoryCount) || categoryCount < 0 || categoryCount > DDMProtocol.MAX_CATEGORIES) return;
+   for (int c = 0; c < categoryCount; c++) {
+    string categoryName;
+    if (!ctx.Read(categoryName) || categoryName == "" || categoryName.Length() > 40) return;
+    snap.Categories.Insert(categoryName);
    }
    DDMClientSnapshot = snap; DDMClientRevision++;
    return;

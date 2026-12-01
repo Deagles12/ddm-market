@@ -1,13 +1,14 @@
 class DDMProtocol {
- static const int REQUEST = 87439440;
- static const int SNAPSHOT = 87439441;
+ static const int REQUEST = 87439446;
+ static const int SNAPSHOT = 87439447;
  static const int REFRESH = 0;
  static const int BUY = 1;
  static const int SELL = 2;
  static const int CART = 3;
  static const int SELL_BULK = 4;
  static const int MAX_CART = 8;
- static const int MAX_ROWS = 32;
+ static const int MAX_ROWS = 6;
+ static const int MAX_CATEGORIES = 64;
  static const int MAX_PRODUCTS = 10000;
  static const int MAX_HISTORY = 12;
  static const int MAX_BUYERS = 64;
@@ -241,12 +242,14 @@ class DDMSnapshot {
  int Balance;
  string Status;
  int CartDelivered;
+ bool ShowDemand;
 
  bool Favorites;
  bool SmartInventory;
  int InventoryValue;
  int Demand;
  int Trend;
+ ref array<string> Categories = new array<string>();
  ref array<string> Bulletin = new array<string>();
  ref array<ref DDMOrderView> Orders = new array<ref DDMOrderView>();
  ref array<ref DDMInventoryRow> Inventory = new array<ref DDMInventoryRow>();

@@ -1,0 +1,94 @@
+class DDMMetricCell {
+ Widget Root;
+ ImageWidget Glyph;
+ TextWidget Number;
+ string GlyphName;
+};
+
+class DDMIconRack {
+ protected ref array<ref DDMMetricCell> m_Cells = new array<ref DDMMetricCell>();
+ protected ref map<Widget, string> m_Tips = new map<Widget, string>();
+ protected int m_Next;
+ protected TextWidget m_Hint;
+ protected string m_LastHint;
+
+ void DDMIconRack(Widget root) {
+  m_Hint = TextWidget.Cast(root.FindAnyWidget("HoverHint"));
+  for (int i = 0; i < 14; i++) {
+   Widget cell = root.FindAnyWidget("Metric" + i.ToString());
+   if (!cell) continue;
+   DDMMetricCell entry = new DDMMetricCell();
+   entry.Root = cell;
+   entry.Glyph = ImageWidget.Cast(cell.FindAnyWidget("MetricGlyph"));
+   entry.Number = TextWidget.Cast(cell.FindAnyWidget("MetricNumber"));
+   if (entry.Glyph && entry.Number) m_Cells.Insert(entry);
+   cell.Show(false);
+  }
+ }
+
+ void Tip(Widget target, string text) {
+  if (target) m_Tips.Set(target, text);
+ }
+
+ void Begin() { m_Next = 0; }
+
+ void Number(string icon, string value, string tip) {
+  if (value == "" || m_Next >= m_Cells.Count()) return;
+  DDMMetricCell cell = m_Cells[m_Next++];
+  if (cell.GlyphName != icon) {
+   cell.Glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
+   cell.Glyph.SetImage(0);
+   cell.GlyphName = icon;
+  }
+  cell.Number.SetText(value);
+  cell.Root.Show(true);
+  Tip(cell.Root, tip);
+ }
+
+ void End() {
+  for (int i = m_Next; i < m_Cells.Count(); i++) m_Cells[i].Root.Show(false);
+ }
+
+ bool Hover(Widget button) {
+  Widget w = GetWidgetUnderCursor();
+  bool matches = false;
+  string hint = "";
+  while (w) {
+   if (w == button) matches = true;
+   if (hint == "" && m_Tips.Contains(w)) hint = m_Tips.Get(w);
+   w = w.GetParent();
+  }
+  if (m_Hint && hint != m_LastHint) {
+   m_Hint.SetText(hint);
+   m_LastHint = hint;
+  }
+  return matches;
+ }
+
+ static string NumberText(float amount) {
+  float rounded = Math.Round(amount * 100) / 100.0;
+  return rounded.ToString();
+ }
+
+ static string ConditionName(int state) {
+  if (state == GameConstants.STATE_PRISTINE) return "Pristine";
+  if (state == GameConstants.STATE_WORN) return "Worn";
+  if (state == GameConstants.STATE_DAMAGED) return "Damaged";
+  if (state == GameConstants.STATE_BADLY_DAMAGED) return "Badly damaged";
+  if (state == GameConstants.STATE_RUINED) return "Ruined";
+  return "";
+ }
+
+ static string ReadCaliber(string path) {
+  string ammo;
+  GetGame().ConfigGetText(path + " ammo", ammo);
+  array<string> parts = new array<string>();
+  ammo.Split("_", parts);
+  foreach (string part: parts) {
+   if (part.Length() < 2 || part.Length() > 12) continue;
+   if ("0123456789".IndexOf(part.Substring(0,1)) < 0) continue;
+   if (part.Contains("x") || part.Contains("Gauge") || part.Contains("Win")) return part;
+  }
+  return "";
+ }
+};

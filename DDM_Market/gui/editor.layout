@@ -1,60 +1,101 @@
   FrameWidgetClass Root { position 0.04 0.075 size 0.92 0.85 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
  {
-  ImageWidgetClass Backdrop { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 color 0.055 0.07 0.065 0.98 ignorepointer 1 }
-  TextWidgetClass Title { position 0.025 0.018 size 0.6 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM MARKET / EDITOR" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  ButtonWidgetClass Close { position 0.86 0.025 size 0.115 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLOSE" }
-  TextWidgetClass Status { position 0.025 0.935 size 0.94 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checking server access..." color 0.89 0.92 0.83 1 ignorepointer 1 }
+  ImageWidgetClass Backdrop { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 color 0 0 0 1 ignorepointer 1 }
+  TextWidgetClass Title { position 0.025 0.018 size 0.6 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM MARKET / EDITOR" color 1 1 1 1 ignorepointer 1 }
+  ButtonWidgetClass Close { position 0.86 0.025 size 0.115 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:close" ignorepointer 1 }
+   }
+  }
+  TextWidgetClass Status { position 0.025 0.935 size 0.94 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checking server access..." color 1 1 1 1 ignorepointer 1 }
+  TextWidgetClass HoverHint { position .34 .085 size .46 .05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 color 1 1 1 1 ignorepointer 1 }
   FrameWidgetClass Body { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
  {
-  TextWidgetClass SelectedLabel { position 0.025 0.09 size 0.94 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select a trader" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  TextListboxWidgetClass Traders { position 0.025 0.15 size 0.31 0.3 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style Default }
-  TextListboxWidgetClass Items { position 0.36 0.26 size 0.615 0.31 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style Default }
-  ButtonWidgetClass Create { position 0.025 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CREATE TRADER" }
-  ButtonWidgetClass OpenTrader { position 0.185 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED" }
-  ButtonWidgetClass Move { position 0.025 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MOVE HERE" }
-  ButtonWidgetClass Duplicate { position 0.185 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DUPLICATE" }
-  ButtonWidgetClass Toggle { position 0.025 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE / DISABLE" }
-  ButtonWidgetClass Delete { position 0.185 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DELETE" }
-  TextWidgetClass TraderNameLabel { position 0.025 0.64 size 0.3 0.028 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "NAME" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass TraderName { position 0.025 0.67 size 0.31 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass Model { position 0.025 0.723 size 0.31 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MODEL: MALE" }
-  TextWidgetClass OutfitLabel { position 0.025 0.773 size 0.31 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLOTHING CLASSNAMES, COMMA SEPARATED" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass Outfit { position 0.025 0.802 size 0.31 0.038 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass SaveTrader { position 0.025 0.849 size 0.095 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SAVE" }
-  ButtonWidgetClass Place { position 0.122 0.849 size 0.117 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CONFIRM SPAWN" }
-  ButtonWidgetClass Cancel { position 0.241 0.849 size 0.094 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CANCEL" }
-  TextWidgetClass SearchLabel { position 0.36 0.145 size 0.245 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SEARCH LABEL OR CLASSNAME" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  TextWidgetClass CategoryLabel { position 0.615 0.145 size 0.19 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATEGORY" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass Search { position 0.36 0.174 size 0.245 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  EditBoxWidgetClass Category { position 0.615 0.174 size 0.19 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass Filter { position 0.819 0.174 size 0.155 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FILTER" }
+  TextWidgetClass SelectedLabel { position 0.025 0.09 size 0.94 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select a trader" color 1 1 1 1 ignorepointer 1 }
+  TextListboxWidgetClass Traders { position 0.025 0.15 size 0.31 0.3 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
+  TextListboxWidgetClass Items { position 0.36 0.26 size 0.615 0.31 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
+  ButtonWidgetClass Create { position 0.025 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
+    TextWidgetClass CreateLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "New trader" color 1 1 1 1 ignorepointer 1 }
+   }
+  }
+  ButtonWidgetClass OpenTrader { position 0.185 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED" style Empty }
+  ButtonWidgetClass Move { position 0.025 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MOVE HERE" style Empty }
+  ButtonWidgetClass Duplicate { position 0.185 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DUPLICATE" style Empty }
+  ButtonWidgetClass Toggle { position 0.025 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE / DISABLE" style Empty }
+  ButtonWidgetClass Delete { position 0.185 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:trash" ignorepointer 1 }
+   }
+  }
+  TextWidgetClass TraderNameLabel { position 0.025 0.64 size 0.3 0.028 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "NAME" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass TraderName { position 0.025 0.67 size 0.31 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  ButtonWidgetClass Model { position 0.025 0.723 size 0.31 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MODEL: MALE" style Empty }
+  TextWidgetClass OutfitLabel { position 0.025 0.773 size 0.31 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLOTHING CLASSNAMES, COMMA SEPARATED" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass Outfit { position 0.025 0.802 size 0.31 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  ButtonWidgetClass SaveTrader { position 0.025 0.849 size 0.095 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SAVE" style Empty }
+  ButtonWidgetClass Place { position 0.122 0.849 size 0.117 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CONFIRM SPAWN" style Empty }
+  ButtonWidgetClass Cancel { position 0.241 0.849 size 0.094 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CANCEL" style Empty }
+  TextWidgetClass SearchLabel { position 0.36 0.145 size 0.245 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SEARCH LABEL OR CLASSNAME" color 1 1 1 1 ignorepointer 1 }
+  TextWidgetClass CategoryLabel { position 0.615 0.145 size 0.19 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATEGORY" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass Search { position 0.36 0.174 size 0.245 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  EditBoxWidgetClass Category { position 0.615 0.174 size 0.19 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  ButtonWidgetClass Filter { position 0.819 0.174 size 0.155 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:filter" ignorepointer 1 }
+   }
+  }
   CheckBoxWidgetClass ActiveOnly { position 0.36 0.224 size 0.13 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ACTIVE ONLY" }
-  ButtonWidgetClass EnableAll { position 0.505 0.221 size 0.22 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE MATCHED" }
-  ButtonWidgetClass DisableAll { position 0.738 0.221 size 0.236 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DISABLE MATCHED" }
-  ButtonWidgetClass Prev { position 0.36 0.575 size 0.09 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PREV" }
-  TextWidgetClass PageInfo { position 0.47 0.582 size 0.31 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PAGE 1" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  ButtonWidgetClass Next { position 0.881 0.575 size 0.093 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "NEXT" }
-  ButtonWidgetClass LoadItem { position 0.36 0.625 size 0.225 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED ITEM" }
-  ButtonWidgetClass SaveItem { position 0.594 0.625 size 0.19 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "APPLY RULE" }
-  ButtonWidgetClass Advanced { position 0.795 0.625 size 0.179 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PRICES / STOCK" }
+  ButtonWidgetClass EnableAll { position 0.505 0.221 size 0.22 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE MATCHED" style Empty }
+  ButtonWidgetClass DisableAll { position 0.738 0.221 size 0.236 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DISABLE MATCHED" style Empty }
+  ButtonWidgetClass Prev { position 0.36 0.575 size 0.09 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:left" ignorepointer 1 }
+   }
+  }
+  TextWidgetClass PageInfo { position 0.47 0.582 size 0.31 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PAGE 1" color 1 1 1 1 ignorepointer 1 }
+  ButtonWidgetClass Next { position 0.881 0.575 size 0.093 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:right" ignorepointer 1 }
+   }
+  }
+  ButtonWidgetClass LoadItem { position 0.36 0.625 size 0.225 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED ITEM" style Empty }
+  ButtonWidgetClass SaveItem { position 0.594 0.625 size 0.19 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "APPLY RULE" style Empty }
+  ButtonWidgetClass Advanced { position 0.795 0.625 size 0.179 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:settings" ignorepointer 1 }
+    TextWidgetClass AdvancedLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Options" color 1 1 1 1 ignorepointer 1 }
+   }
+  }
   CheckBoxWidgetClass ItemEnabled { position 0.36 0.685 size 0.13 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ITEM ON" }
   CheckBoxWidgetClass ItemBuy { position 0.5 0.685 size 0.12 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY" }
   CheckBoxWidgetClass ItemSell { position 0.63 0.685 size 0.12 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL" }
   CheckBoxWidgetClass ItemDynamic { position 0.76 0.685 size 0.17 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DYNAMIC" }
-  TextWidgetClass ClassLabel { position 0.36 0.735 size 0.3 0.027 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLASSNAME" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass ItemClass { position 0.36 0.763 size 0.31 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass AddClass { position 0.68 0.763 size 0.14 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ADD CLASS" }
-  ButtonWidgetClass AddHands { position 0.829 0.763 size 0.145 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ADD FROM HANDS" }
+  TextWidgetClass ClassLabel { position 0.36 0.735 size 0.3 0.027 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLASSNAME" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass ItemClass { position 0.36 0.763 size 0.31 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
+  ButtonWidgetClass AddClass { position 0.68 0.763 size 0.14 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
+    TextWidgetClass AddClassLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Class" color 1 1 1 1 ignorepointer 1 }
+   }
+  }
+  ButtonWidgetClass AddHands { position 0.829 0.763 size 0.145 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
+   {
+    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
+    TextWidgetClass AddHandsLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Hands" color 1 1 1 1 ignorepointer 1 }
+   }
+  }
   FrameWidgetClass AdvancedFields { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
  {
-  TextWidgetClass BuyValueLabel { position 0.36 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY PRICE" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass BuyValue { position 0.36 0.855 size 0.14 0.042 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
-  TextWidgetClass SellValueLabel { position 0.515 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL PRICE" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass SellValue { position 0.515 0.855 size 0.14 0.042 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
-  TextWidgetClass InitialValueLabel { position 0.67 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INITIAL STOCK" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass InitialValue { position 0.67 0.855 size 0.14 0.042 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-1" }
-  TextWidgetClass MaxValueLabel { position 0.825 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MAX STOCK" color 0.89 0.92 0.83 1 ignorepointer 1 }
-  EditBoxWidgetClass MaxValue { position 0.825 0.855 size 0.14 0.042 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
+  TextWidgetClass BuyValueLabel { position 0.36 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY PRICE" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass BuyValue { position 0.36 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
+  TextWidgetClass SellValueLabel { position 0.515 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL PRICE" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass SellValue { position 0.515 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
+  TextWidgetClass InitialValueLabel { position 0.67 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INITIAL STOCK" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass InitialValue { position 0.67 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-1" }
+  TextWidgetClass MaxValueLabel { position 0.825 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MAX STOCK" color 1 1 1 1 ignorepointer 1 }
+  EditBoxWidgetClass MaxValue { position 0.825 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
  }
  }
  }
