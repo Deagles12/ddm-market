@@ -7,17 +7,25 @@ FrameWidgetClass DDMRoot {
   ButtonWidgetClass Close { position 0.89 0.025 size 0.08 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "X" }
   EditBoxWidgetClass Search { position 0.03 0.12 size 0.69 0.075 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
   ButtonWidgetClass Refresh { position 0.75 0.12 size 0.22 0.075 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "REFRESH" }
-  TextWidgetClass Header { position 0.03 0.21 size 0.94 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATALOG / PRICE / STOCK" color 0.65 0.72 0.64 1 ignorepointer 1 }
+  ButtonWidgetClass FavoritesView { position 0.30 0.205 size 0.19 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITES" }
+  TextWidgetClass Header { position 0.03 0.21 size 0.26 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATALOG / PRICE / STOCK" color 0.65 0.72 0.64 1 ignorepointer 1 }
+  TextWidgetClass InventoryValue { position 0.03 0.235 size 0.46 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY VALUE --" color 0.72 0.82 0.66 1 ignorepointer 1 }
+  ButtonWidgetClass Sort { position 0.52 0.225 size 0.20 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SORT: PRICE" }
+  ButtonWidgetClass Favorite { position 0.75 0.225 size 0.22 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "FAVORITE" }
   TextListboxWidgetClass Catalog { position 0.03 0.27 size 0.64 0.26 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style Default }
-  ItemPreviewWidgetClass Preview { position 0.69 0.27 size 0.28 0.18 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1 }
+  ItemPreviewWidgetClass Preview { position 0.68 0.60 size 0.15 0.14 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1 }
+  ButtonWidgetClass InventoryView { position 0.69 0.27 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INVENTORY" }
   ButtonWidgetClass PreviewButton { position 0.69 0.47 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "LOAD 3D PREVIEW" }
   ButtonWidgetClass Prev { position 0.03 0.54 size 0.12 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PREV" }
   TextWidgetClass PageLabel { position 0.18 0.54 size 0.64 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PAGE 1" "text halign" center ignorepointer 1 }
   ButtonWidgetClass Next { position 0.85 0.54 size 0.12 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "NEXT" }
-  TextWidgetClass Detail { position 0.03 0.60 size 0.94 0.065 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select an item" ignorepointer 1 }
+  TextWidgetClass Detail { position 0.03 0.60 size 0.94 0.033 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select an item" ignorepointer 1 }
+  TextWidgetClass History { position 0.03 0.635 size 0.94 0.03 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" ignorepointer 1 }
   ButtonWidgetClass Buy { position 0.03 0.67 size 0.45 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY ONE" }
   ButtonWidgetClass Sell { position 0.52 0.67 size 0.45 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL FROM HANDS" }
   TextWidgetClass CartSummary { position 0.03 0.74 size 0.94 0.085 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BASKET EMPTY" wrap 1 ignorepointer 1 }
+  ButtonWidgetClass SelectLoot { position 0.69 0.34 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELECT LOOT" }
+  ButtonWidgetClass SellBulk { position 0.69 0.405 size 0.28 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL SELECTED LOOT" }
   ButtonWidgetClass CartAdd { position 0.03 0.84 size 0.28 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ADD TO BASKET" }
   ButtonWidgetClass CartClear { position 0.33 0.84 size 0.22 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLEAR" }
   ButtonWidgetClass CartCheckout { position 0.57 0.84 size 0.4 0.07 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CHECKOUT" }

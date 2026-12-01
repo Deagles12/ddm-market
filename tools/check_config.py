@@ -11,9 +11,18 @@ def validate(c):
     def label(v,n): return isinstance(v,str) and 0<len(v)<=n
     def pos(v): return isinstance(v,list) and len(v)==3 and all(number(x,-1e7,1e7) for x in v) and any(v)
     if not isinstance(c,dict): return ['Root must be an object']
-    check(c.get('Version') in (1,2,3,4),'Version must be 1, 2, 3 or 4')
+    check(c.get('Version') in (1,2,3,4,5),'Version must be 1, 2, 3, 4 or 5')
     check(type(c.get('Enabled')) is bool,'Enabled must be boolean')
     check(integer(c.get('StartingBalance'),0,10_000_000),'Invalid StartingBalance')
+    check(type(c.get('Favorites',True)) is bool,'Favorites must be boolean')
+    for flag in ('SmartInventory','CommunityOrders','MarketIntelligence'):
+        check(type(c.get(flag,False)) is bool,f'{flag} must be boolean')
+    check(integer(c.get('HistoryIntervalMinutes',60),5,1440),'Invalid HistoryIntervalMinutes')
+    check(integer(c.get('OrderIntervalMinutes',360),30,10080),'Invalid OrderIntervalMinutes')
+    check(integer(c.get('OrderRewardPerItem',5),1,100000),'Invalid OrderRewardPerItem')
+    check(integer(c.get('OrderTarget',10),1,10000),'Invalid OrderTarget')
+    protected=c.get('ProtectedClasses',[])
+    check(isinstance(protected,list) and len(protected)<=256 and all(label(x,80) for x in protected),'Invalid ProtectedClasses')
     check(number(c.get('Radius'),1,30),'Invalid Radius')
     zones=c.get('Zones',[])
     if not isinstance(zones,list): errors.append('Zones must be an array'); zones=[]

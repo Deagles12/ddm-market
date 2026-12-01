@@ -1,49 +1,70 @@
-test_braces (check_source.Checks.test_braces) ... ok
-test_config (check_source.Checks.test_config) ... ok
-test_input (check_source.Checks.test_input) ... ok
-test_layers_and_layout (check_source.Checks.test_layers_and_layout) ... ok
-test_price_properties (check_source.Checks.test_price_properties) ... ok
-test_duplicates (test_v02.V02.test_duplicates) ... ok
-test_example (test_v02.V02.test_example) ... ok
-test_filter (test_v02.V02.test_filter) ... ok
-test_invalid_stock (test_v02.V02.test_invalid_stock) ... ok
-test_journal_order (test_v02.V02.test_journal_order) ... ok
-test_legacy_backup_guard (test_v02.V02.test_legacy_backup_guard) ... ok
-test_legacy_config (test_v02.V02.test_legacy_config) ... ok
-test_pagination_boundaries (test_v02.V02.test_pagination_boundaries) ... ok
-test_protocol_contract (test_v02.V02.test_protocol_contract) ... ok
-test_zone_required (test_v02.V02.test_zone_required) ... ok
-test_duplicate_trader (test_v03.V03.test_duplicate_trader) ... ok
-test_migration_preserves_balances (test_v03.V03.test_migration_preserves_balances) ... ok
-test_migration_refuses_clamp (test_v03.V03.test_migration_refuses_clamp) ... ok
-test_migration_refuses_duplicates (test_v03.V03.test_migration_refuses_duplicates) ... ok
-test_migration_refuses_pending (test_v03.V03.test_migration_refuses_pending) ... ok
-test_migration_refuses_removal (test_v03.V03.test_migration_refuses_removal) ... ok
-test_permissions (test_v03.V03.test_permissions) ... ok
-test_permissions_server_and_client (test_v03.V03.test_permissions_server_and_client) ... ok
-test_preview_lifecycle_contract (test_v03.V03.test_preview_lifecycle_contract) ... ok
-test_snapshot_contract (test_v03.V03.test_snapshot_contract) ... ok
-test_specialists (test_v03.V03.test_specialists) ... ok
-test_unknown_category (test_v03.V03.test_unknown_category) ... ok
-test_zone_bound_quote (test_v03.V03.test_zone_bound_quote) ... ok
-test_checkout_token_consumed (test_v04.V04.test_checkout_token_consumed) ... ok
-test_forbidden (test_v04.V04.test_forbidden) ... ok
-test_no_client_autoretry (test_v04.V04.test_no_client_autoretry) ... ok
-test_no_money (test_v04.V04.test_no_money) ... ok
-test_no_space (test_v04.V04.test_no_space) ... ok
-test_no_stock (test_v04.V04.test_no_stock) ... ok
-test_partial_delivery (test_v04.V04.test_partial_delivery) ... ok
-test_preflight_before_mutation (test_v04.V04.test_preflight_before_mutation) ... ok
-test_price_of_repeated_item (test_v04.V04.test_price_of_repeated_item) ... ok
-test_rpc_bounded_cart_and_price (test_v04.V04.test_rpc_bounded_cart_and_price) ... ok
-test_size_bounds (test_v04.V04.test_size_bounds) ... ok
-test_terminal_example (test_v04.V04.test_terminal_example) ... ok
-test_terminal_guard (test_v04.V04.test_terminal_guard) ... ok
-test_terminal_orientation (test_v04.V04.test_terminal_orientation) ... ok
-test_terminal_toggle (test_v04.V04.test_terminal_toggle) ... ok
-test_unquoted (test_v04.V04.test_unquoted) ... ok
+DDM Market development build, 2026-12-01
+Offline: 48 checks passed (Python unittest), and the Config 5 example passed validation.
+DayZ Mod Studio 2.3.7: 20261201-205328-ca36d810 built, installed and serverReady in the isolated Sakhal mission.
+Desktop launcher: CF, VPP Admin Tools and DDM Market. The local client joined successfully.
+Optional-feature startup: Compass order created and price samples persisted to Ledger 2.
+Server transaction smoke: CanOpener checkout delivered one item, charged 80 credits and committed. Bulk Compass sale was not recorded by this run. Interactive UI, bulk sale, and reward distribution across players remain to be verified.
+
+DDM Market development build, 2026-12-01
+Offline: 46 checks passed (Python unittest).
+DayZ Mod Studio 2.3.7: 20261201-204411-3ab09315 built, installed and serverReady.
+DayZ 1.30 local dedicated server, Sakhal: World and Mission compiled; [DDM] Ready; Central Economy initialization finished.
+Local client: desktop DayZ_Server_Client.bat launched with CF, VPP Admin Tools and DDM Market. Server confirmed that the client connected at 20:45:57.
+Trade transactions, optional feature workflows, and two-player persistence scenarios remain to be verified.
+
+Historical results follow.
+
+test_action_declared_before_player_use (check_source.Checks) ... ok
+test_braces (check_source.Checks) ... ok
+test_config (check_source.Checks) ... ok
+test_input (check_source.Checks) ... ok
+test_layers_and_layout (check_source.Checks) ... ok
+test_price_properties (check_source.Checks) ... ok
+test_duplicates (test_v02.V02) ... ok
+test_example (test_v02.V02) ... ok
+test_filter (test_v02.V02) ... ok
+test_invalid_stock (test_v02.V02) ... ok
+test_journal_order (test_v02.V02) ... ok
+test_legacy_backup_guard (test_v02.V02) ... ok
+test_legacy_config (test_v02.V02) ... ok
+test_pagination_boundaries (test_v02.V02) ... ok
+test_protocol_contract (test_v02.V02) ... ok
+test_zone_required (test_v02.V02) ... ok
+test_duplicate_trader (test_v03.V03) ... ok
+test_migration_preserves_balances (test_v03.V03) ... ok
+test_migration_refuses_clamp (test_v03.V03) ... ok
+test_migration_refuses_duplicates (test_v03.V03) ... ok
+test_migration_refuses_pending (test_v03.V03) ... ok
+test_migration_refuses_removal (test_v03.V03) ... ok
+test_permissions (test_v03.V03) ... ok
+test_permissions_server_and_client (test_v03.V03) ... ok
+test_preview_lifecycle_contract (test_v03.V03) ... ok
+test_snapshot_contract (test_v03.V03) ... ok
+test_specialists (test_v03.V03) ... ok
+test_unknown_category (test_v03.V03) ... ok
+test_zone_bound_quote (test_v03.V03) ... ok
+test_checkout_token_consumed (test_v04.V04) ... ok
+test_forbidden (test_v04.V04) ... ok
+test_no_client_autoretry (test_v04.V04) ... ok
+test_no_money (test_v04.V04) ... ok
+test_no_space (test_v04.V04) ... ok
+test_no_stock (test_v04.V04) ... ok
+test_partial_delivery (test_v04.V04) ... ok
+test_preflight_before_mutation (test_v04.V04) ... ok
+test_price_of_repeated_item (test_v04.V04) ... ok
+test_rpc_bounded_cart_and_price (test_v04.V04) ... ok
+test_size_bounds (test_v04.V04) ... ok
+test_terminal_example (test_v04.V04) ... ok
+test_terminal_guard (test_v04.V04) ... ok
+test_terminal_orientation (test_v04.V04) ... ok
+test_terminal_toggle (test_v04.V04) ... ok
+test_unquoted (test_v04.V04) ... ok
 
 ----------------------------------------------------------------------
-Ran 44 tests in 0.041s
+Ran 45 tests in 0.071s
 
 OK
+
+
+Config validation: examples/Config.json, Config.specialists.json and Config.terminals.json passed offline validation.
+DayZ build: not completed. DayZ Mod Studio reached AddonBuilder's PBO packing step, which failed; direct FileBank launch reports Windows Illegal System DLL Relocation. Enforce compile and local server runtime checks remain unverified.

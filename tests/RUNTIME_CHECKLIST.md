@@ -45,3 +45,12 @@
 - Crash during cart delivery, before and after ledger commit, and before journal cleanup. Verify marker and reconcile inventory; do not mechanically retry or remove journal.
 - Search, page, close or timeout clears basket; no retry after lost response. Verify UI clipping at multiple resolutions and cart estimate equals actual server total on complete checkout.
 - Compare one eight-unit batch versus eight single operations; measure I/O latency, frame times, RPC load. No confirmed performance advantage until measured.
+
+## Розширені сценарії ринку
+
+- Увімкнути опції окремо і разом. Звірити загальну вартість інвентарю, кількість придатного луту та захист предмета в руках, екіпірованого, пошкодженого або з вмістом.
+- Перевірити, що сортування застосовується на двох сторінках і в режимі Inventory. Порівняти виручку на комірку для предметів різного розміру.
+- Позначити обране, перезапустити клієнт, відкрити меню, перевірити збереження позначки. Перевірити кнопку Favorites на поточній сторінці.
+- Звірити суму кошика після переходу між сторінками та пошуками. Перевірити часткову доставку і відхилений checkout зі збереженням недоставлених позицій.
+- Продати предмет активного замовлення. Звірити зміну запасу, балансу з бонусом, внеску й прогресу в одному записі Ledger. Перевірити на другому клієнті та після рестарту.
+- Зміну ціни зафіксувати у двох пробах. Перевірити напрям та порядок записів у картці товару.

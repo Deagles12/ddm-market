@@ -22,7 +22,7 @@ class V02(unittest.TestCase):
         rows=[f'item {i}' for i in range(2048)];self.assertEqual(page(rows,'',63),(63,2048,rows[-32:]));self.assertEqual(page(rows,'',999),(63,2048,rows[-32:]));self.assertEqual(page(rows,'none',3),(0,0,[]))
     def test_filter(self): self.assertEqual(page(['Compass Navigation','Knife Tools'],'navigation',0),(0,1,['Compass Navigation']))
     def test_protocol_contract(self):
-        self.assertIn('rpc.Write(page); rpc.Write(total); rpc.Write(balance); rpc.Write(status); rpc.Write(count);',S);self.assertIn('ctx.Read(snap.Page)',P);self.assertIn('ctx.Read(snap.Total)',P);self.assertIn('ctx.Read(row.Category)',P);self.assertIn('DDMQuotedClasses.Find(cls)',S)
+        self.assertIn('rpc.Write(page); rpc.Write(total); rpc.Write(balance); rpc.Write(status);',S);self.assertIn('ctx.Read(snap.Page)',P);self.assertIn('ctx.Read(snap.Total)',P);self.assertIn('ctx.Read(row.Category)',P);self.assertIn('DDMQuotedClasses.Find(cls)',S)
     def test_journal_order(self):
         begin=S.split('protected bool Begin(')[1].split('protected bool Finish(')[0];finish=S.split('protected bool Finish(')[1].split('protected bool Cancel(')[0];self.assertLess(begin.index('SaveFile(JOURNAL'),begin.index('if (!Save())'));self.assertLess(finish.index('Save(false)'),finish.index('ClearJournal()'));self.assertIn('if (FileExist(JOURNAL))',S.split('void Init()')[1].split('protected bool ValidateConfig')[0])
     def test_legacy_backup_guard(self): self.assertIn('!FileExist(STATE) && FileExist(BACKUP)',S)

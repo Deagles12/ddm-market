@@ -1,3 +1,20 @@
+class DDMActionTrade extends ActionInteractBase {
+ void DDMActionTrade() {
+  m_CommandUID = DayZPlayerConstants.CMD_ACTIONMOD_INTERACTONCE;
+  m_StanceMask = DayZPlayerConstants.STANCEMASK_ERECT | DayZPlayerConstants.STANCEMASK_CROUCH;
+  m_Text = "Trade";
+ }
+ override void CreateConditionComponents() {
+  m_ConditionItem = new CCINone; m_ConditionTarget = new CCTObject(2.5);
+ }
+ override bool ActionCondition(PlayerBase player, ActionTarget target, ItemBase item) {
+  if (!player || !target || !target.GetObject()) return false;
+  return target.GetObject().IsKindOf("DDM_TradeTerminal") && player.IsAlive() && !player.IsUnconscious();
+ }
+ override void OnExecuteClient(ActionData action_data) {
+  if (action_data && action_data.m_Player && ActionCondition(action_data.m_Player, action_data.m_Target, null)) action_data.m_Player.DDMOpenRequested = true;
+ }
+};
 modded class PlayerBase {
  bool DDMOpenRequested;
  override void SetActions(out TInputActionMap InputActionMap) {
@@ -9,13 +26,15 @@ modded class PlayerBase {
  int DDMQuoteTime;
  int DDMQuoteZone;
  int DDMPage;
+ int DDMSort;
+ bool DDMInventoryOnly;
  string DDMFilter;
  ref array<string> DDMQuotedClasses = new array<string>();
  ref DDMSnapshot DDMClientSnapshot;
  int DDMClientRevision;
- void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart = null) {
+ void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart = null, int sort = 0, bool inventoryOnly = false) {
   ScriptRPC rpc = new ScriptRPC();
-  rpc.Write(op); rpc.Write(token); rpc.Write(cls); rpc.Write(page); rpc.Write(filter);
+  rpc.Write(op); rpc.Write(token); rpc.Write(cls); rpc.Write(page); rpc.Write(filter); rpc.Write(sort); rpc.Write(inventoryOnly);
   int count = 0; if (cart) count = cart.Count();
   rpc.Write(count);
   if (cart) { foreach (string entry: cart) rpc.Write(entry); }
@@ -26,22 +45,42 @@ modded class PlayerBase {
    if (!GetGame().IsServer() || !sender || !GetIdentity() || sender.GetId() != GetIdentity().GetId()) return;
    int op; int token; string cls; int page; string filter;
    if (!ctx.Read(op) || !ctx.Read(token) || !ctx.Read(cls) || !ctx.Read(page) || !ctx.Read(filter) || cls.Length() > 80 || filter.Length() > 64 || page < 0 || page >= DDMProtocol.MAX_PRODUCTS) return;
+   int sort; bool inventoryOnly;
+   if (!ctx.Read(sort) || sort < 0 || sort > 2 || !ctx.Read(inventoryOnly)) return;
    int count;
-   if (!ctx.Read(count) || count < 0 || count > DDMProtocol.MAX_CART || (op == DDMProtocol.CART && count == 0) || (op != DDMProtocol.CART && count != 0)) return;
+   if (!ctx.Read(count) || count < 0 || count > DDMProtocol.MAX_CART || ((op == DDMProtocol.CART || op == DDMProtocol.SELL_BULK) && count == 0) || (op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && count != 0)) return;
    ref array<string> cart = new array<string>();
    for (int j = 0; j < count; j++) { string entry; if (!ctx.Read(entry) || entry == "" || entry.Length() > 80) return; cart.Insert(entry); }
-   DDMServer.Get().Handle(this, sender, op, token, cls, page, filter, cart);
+   DDMServer.Get().Handle(this, sender, op, token, cls, page, filter, cart, sort, inventoryOnly);
    return;
   }
   if (rpc_type == DDMProtocol.SNAPSHOT) {
    if (!GetGame().IsClient() || GetGame().GetPlayer() != this) return;
    DDMSnapshot snap = new DDMSnapshot();
-   int count;
-   if (!ctx.Read(snap.Token) || !ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell) || !ctx.Read(snap.Page) || !ctx.Read(snap.Total) || !ctx.Read(snap.Balance) || !ctx.Read(snap.Status) || !ctx.Read(count)) return;
-   if (snap.Page < 0 || snap.Total < 0 || snap.Total > DDMProtocol.MAX_PRODUCTS || count < 0 || count > DDMProtocol.MAX_ROWS) return;
-   for (int i = 0; i < count; i++) {
+   int rowCount;
+   if (!ctx.Read(snap.Token) || !ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell) || !ctx.Read(snap.Page) || !ctx.Read(snap.Total) || !ctx.Read(snap.Balance) || !ctx.Read(snap.Status)) return;
+   if (snap.Page < 0 || snap.Total < 0 || snap.Total > DDMProtocol.MAX_PRODUCTS) return;
+   if (!ctx.Read(snap.CartDelivered) || snap.CartDelivered < 0 || snap.CartDelivered > DDMProtocol.MAX_CART) return;
+   if (!ctx.Read(snap.Favorites) || !ctx.Read(snap.SmartInventory)) return;
+   int inventoryCount; if (!ctx.Read(snap.InventoryValue) || !ctx.Read(inventoryCount) || inventoryCount < 0 || inventoryCount > DDMProtocol.MAX_INVENTORY_ROWS) return;
+   for (int k = 0; k < inventoryCount; k++) { DDMInventoryRow inv = new DDMInventoryRow(); if (!ctx.Read(inv.ClassName) || !ctx.Read(inv.Label) || !ctx.Read(inv.Count) || !ctx.Read(inv.Price) || !ctx.Read(inv.Protected) || !ctx.Read(inv.Equipped) || !ctx.Read(inv.Sellable)) return; if (inv.ClassName.Length() > 80 || inv.Count < 1 || inv.Count > 10000 || inv.Sellable < 0 || inv.Sellable > inv.Count || inv.Price < 0) return; snap.Inventory.Insert(inv); }
+   bool hasOrder; if (!ctx.Read(hasOrder)) return; if (hasOrder && (!ctx.Read(snap.Order) || !ctx.Read(snap.OrderTarget) || !ctx.Read(snap.OrderProgress) || !ctx.Read(snap.OrderReward) || snap.OrderTarget < 1 || snap.OrderProgress < 0 || snap.OrderProgress > snap.OrderTarget)) return;
+   if (snap.InventoryValue < 0 || snap.InventoryValue > DDMProtocol.MAX_MONEY) return;
+   if (!ctx.Read(rowCount) || rowCount < 0 || rowCount > DDMProtocol.MAX_ROWS) return;
+   for (int i = 0; i < rowCount; i++) {
     DDMRow row = new DDMRow();
-    if (!ctx.Read(row.ClassName) || !ctx.Read(row.Label) || !ctx.Read(row.Category) || !ctx.Read(row.Buy) || !ctx.Read(row.Sell) || !ctx.Read(row.Stock) || !ctx.Read(row.Capacity) || !ctx.Read(row.BaseBuy) || row.Capacity < 1 || row.Capacity > 10000 || row.Stock < 0 || row.Stock > row.Capacity || row.BaseBuy < 10 || row.BaseBuy > 100000) return;
+    if (!ctx.Read(row.ClassName) || !ctx.Read(row.Label) || !ctx.Read(row.Category) || !ctx.Read(row.Buy) || !ctx.Read(row.Sell) || !ctx.Read(row.Stock) || !ctx.Read(row.Capacity) || !ctx.Read(row.BaseBuy) || !ctx.Read(row.Demand) || !ctx.Read(row.Trend)) return;
+    if (row.Demand < 0 || row.Demand > 10100 || row.Trend < -1 || row.Trend > 1) return;
+    if (row.Capacity < 1 || row.Capacity > 10000 || row.Stock < 0 || row.Stock > row.Capacity || row.BaseBuy < 10 || row.BaseBuy > 100000) return;
+    int historyCount;
+    if (!ctx.Read(row.Slots) || row.Slots < 1 || row.Slots > 10000) return;
+    if (!ctx.Read(row.Owned) || !ctx.Read(row.Sellable) || row.Owned < 0 || row.Sellable < 0 || row.Sellable > row.Owned) return;
+    if (!ctx.Read(historyCount) || historyCount < 0 || historyCount > DDMProtocol.MAX_HISTORY) return;
+    for (int h = 0; h < historyCount; h++) {
+     int historicalPrice;
+     if (!ctx.Read(historicalPrice) || historicalPrice < 1 || historicalPrice > 125000) return;
+     row.History.Insert(historicalPrice);
+    }
     snap.Rows.Insert(row);
    }
    DDMClientSnapshot = snap; DDMClientRevision++;
