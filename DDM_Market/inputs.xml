@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<modded_inputs><inputs><actions><input name="UADDMOpenMarket" loc="STR_DDM_OPEN" /></actions><sorting name="ddm_market" loc="STR_DDM_GROUP"><input name="UADDMOpenMarket" /></sorting></inputs><preset><input name="UADDMOpenMarket"><btn name="kF6" /></input></preset></modded_inputs>

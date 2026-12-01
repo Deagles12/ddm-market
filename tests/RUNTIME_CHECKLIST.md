@@ -1,0 +1,47 @@
+# Dedicated runtime checklist — NOT RUN
+
+| Scenario | Expected |
+|---|---|
+| First boot with Enabled false | Config generated; market disabled |
+| Valid enabled config | [DDM] Ready |
+| Outside zone / dead / unconscious | No trade |
+| Two different clients | Own balance; shared stock |
+| Wrong sender/target | No mutation |
+| Buy valid item | One inventory item, exact balance debit, stock -1 |
+| Full inventory | No charge; no ground drop |
+| Insufficient balance / zero stock | No mutation |
+| Sell pristine correct item in hands | Item removed before credit; stock +1 |
+| Sell wrong class, damaged, attachments or cargo | No mutation |
+| Two clients use same old quote | Second stale quote rejected |
+| Replay quote / invalid class / unknown op | No duplicate trade |
+| RPC spam | Rate-limited; no duplicate trade |
+| Close menu while sale pending | Server completes independently; reopen refreshes |
+| Disconnect during deletion | Verify item and ledger after reconnect |
+| Restart cleanly | Balance and stock restored |
+| Kill server before/after inventory mutation or ledger save | Check Pending and compare both persistence layers; no production use until reconciled |
+| Corrupt ledger / invalid config | Fail closed; do not overwrite |
+| F6 open, ESC close, repeat | No stuck input / mouse; no UI leak |
+| 64 catalog items | No clipping, proper scroll/search |
+
+## 0.2.0 additions (all PENDING until run in DayZ)
+- Build PBO and check both clients use the v0.2 RPC IDs. Verify UI focus/close, F6, page buttons, search after typing, zero results, last page, selection after purchase, stale quote rejection.
+- Configure 33+ distinct valid classes on a clean test ledger; verify 32 rows per page, all results, case-insensitive category/class search. Try a request for a class outside the quoted page. Check 2048 entries only after engine validation, not by fabricating classes.
+- Two nonoverlapping zones: buy in one, confirm changed stock in the other, reject requests outside both. Verify existing v1 config and ledger with matching classes, no balance reset.
+- Kill server before journal creation, after journal creation, during item change, after ledger write and before marker cleanup. Inspect actual persisted inventory, pending marker and ledger; reconcile manually. Test backup write failure, disk full and ledger missing with backup present. Do not test on production.
+- Compare server frame times, RPC sizes and disk latency against v0.1 and Expansion under identical catalog/client workload. No performance claim without measurements.
+
+## 0.3.0 additions — NOT RUN
+- Two specialized zones, verify exact category filter and permissions; try forged BUY/SELL against forbidden class or operation.
+- Obtain quote in zone A, move to zone B, attempt old quote; reject. Overlapping zones choose nearest, same distance chooses first configured.
+- Load preview of each valid catalog class, confirm no server entity/loot/physics, switch item and page, close/reopen, disconnect, die. Test on retail dedicated client (not just diag). Check preview flag/API availability and layout clipping.
+- Migrate a copied ledger using dry run and candidate, verify account balances unchanged, stock and revision correct; start test server with matched config/candidate. Verify removal/clamp flags and pending guard.
+- Test v1/v2 profile upgrade on copies: zone defaults and unchanged ledger; clients must use same 0.3 protocol.
+
+## 0.4.0 additions — NOT RUN
+- Exact-source compile: check ActionConstructor.RegisterActions, PlayerBase.SetActions, CCTObject, DDMPrice, map.Set, ECE flags, RPC field order, CfgVehicles/vanilla locker asset.
+- Spawn terminal in an accessible test location, verify replication, collision, interaction, orientation and no duplicate after clean restart. Disable terminal or remove it on test server: trade must not proceed in its zone. F6 outside all zones must fail.
+- Basket: repeat one class; verify increasing price; mix classes; fail if insufficient wallet, stock, category, current quote, or wrong trader. Reject counts 0/9 and malformed payloads. Replay same token and verify no duplicate.
+- Fill inventory partway through checkout: exact ordered subset delivered, only delivered items charged, correct remaining stock. Zero available space = no charge. Two clients racing for last stock: stale quote rejected.
+- Crash during cart delivery, before and after ledger commit, and before journal cleanup. Verify marker and reconcile inventory; do not mechanically retry or remove journal.
+- Search, page, close or timeout clears basket; no retry after lost response. Verify UI clipping at multiple resolutions and cart estimate equals actual server total on complete checkout.
+- Compare one eight-unit batch versus eight single operations; measure I/O latency, frame times, RPC load. No confirmed performance advantage until measured.

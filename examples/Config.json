@@ -1,0 +1,50 @@
+{
+  "Version": 4,
+  "Enabled": false,
+  "Position": [
+    0,
+    0,
+    0
+  ],
+  "Radius": 8,
+  "StartingBalance": 500,
+  "Products": [
+    {
+      "ClassName": "CanOpener",
+      "Label": "Can opener",
+      "BaseBuy": 80,
+      "InitialStock": 10,
+      "Capacity": 20,
+      "Stock": 10,
+      "Category": "Tools"
+    },
+    {
+      "ClassName": "Compass",
+      "Label": "Compass",
+      "BaseBuy": 120,
+      "InitialStock": 8,
+      "Capacity": 20,
+      "Stock": 8,
+      "Category": "Navigation"
+    },
+    {
+      "ClassName": "Binoculars",
+      "Label": "Binoculars",
+      "BaseBuy": 220,
+      "InitialStock": 5,
+      "Capacity": 15,
+      "Stock": 5,
+      "Category": "Navigation"
+    },
+    {
+      "ClassName": "KitchenKnife",
+      "Label": "Kitchen knife",
+      "BaseBuy": 100,
+      "InitialStock": 10,
+      "Capacity": 20,
+      "Stock": 10,
+      "Category": "Tools"
+    }
+  ],
+  "Zones": []
+}

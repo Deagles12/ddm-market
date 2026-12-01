@@ -1,0 +1,38 @@
+"""Offline regression tests; not an Enforce compiler or runtime."""
+import copy, json, sys, unittest, tempfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
+from check_config import validate
+from migrate_ledger import migrate
+C=json.loads((ROOT/'examples/Config.specialists.json').read_text())
+S=(ROOT/'DDM_Market/scripts/4_World/DDMServer.c').read_text()
+P=(ROOT/'DDM_Market/scripts/4_World/DDMPlayer.c').read_text()
+U=(ROOT/'DDM_Market/scripts/5_Mission/DDMMenu.c').read_text()
+def ledger(): return {'Version':1,'Revision':10,'Pending':'','Accounts':[{'Id':'abc','Balance':542}], 'Stocks':[{'ClassName':p['ClassName'],'Count':p['InitialStock']} for p in C['Products']]}
+class V03(unittest.TestCase):
+    def test_specialists(self): self.assertEqual(validate(C),[])
+    def test_unknown_category(self):
+        c=copy.deepcopy(C);c['Zones'][0]['Categories']=['typo'];self.assertTrue(validate(c))
+    def test_duplicate_trader(self):
+        c=copy.deepcopy(C);c['Zones'][1]['Name']=c['Zones'][0]['Name'].upper();self.assertTrue(validate(c))
+    def test_permissions(self):
+        c=copy.deepcopy(C);c['Zones'][0].update(AllowBuy=False,AllowSell=False);self.assertTrue(validate(c))
+    def test_zone_bound_quote(self):
+        self.assertIn('player.DDMQuoteZone != zone',S);self.assertIn('player.DDMQuoteZone = zone;',S);self.assertIn('AllowsProduct(zone, p)',S);self.assertIn('AllowsProduct(zone, product)',S)
+    def test_permissions_server_and_client(self):
+        self.assertIn('!trader.AllowBuy',S);self.assertIn('!trader.AllowSell',S);self.assertIn('m_Snapshot.AllowBuy',U);self.assertIn('m_Snapshot.AllowSell',U)
+    def test_snapshot_contract(self):
+        self.assertIn('rpc.Write(traderName); rpc.Write(allowBuy); rpc.Write(allowSell);',S);self.assertIn('!ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell)',P)
+    def test_preview_lifecycle_contract(self):
+        self.assertIn('ECE_LOCAL',U);self.assertIn('override void OnHide()',U);self.assertIn('ObjectDelete(m_PreviewEntity)',U);self.assertIn('m_Preview.SetItem(null)',U);self.assertIn('ShowPreview(r)',U);self.assertIn('DayZGame.m_IsPreviewSpawn = previous',U)
+    def test_migration_preserves_balances(self):
+        old=ledger(); before=copy.deepcopy(old);c=copy.deepcopy(C);c['Products'].append(dict(ClassName='NewItem',Label='New',Category='Tools',BaseBuy=25,InitialStock=2,Capacity=10));new,changes=migrate(c,old);self.assertEqual(old,before);self.assertEqual(new['Accounts'],old['Accounts']);self.assertEqual(new['Revision'],11);self.assertEqual(new['Stocks'][-1],{'ClassName':'NewItem','Count':2})
+    def test_migration_refuses_removal(self):
+        c=copy.deepcopy(C);c['Products'].pop();self.assertRaises(ValueError,migrate,c,ledger());self.assertEqual(len(migrate(c,ledger(),True)[0]['Stocks']),3)
+    def test_migration_refuses_clamp(self):
+        c=copy.deepcopy(C);c['Products'][0].update(Capacity=2,InitialStock=2);self.assertRaises(ValueError,migrate,c,ledger());self.assertEqual(migrate(c,ledger(),False,True)[0]['Stocks'][0]['Count'],2)
+    def test_migration_refuses_pending(self):
+        old=ledger();old['Pending']='BUY';self.assertRaises(ValueError,migrate,C,old)
+    def test_migration_refuses_duplicates(self):
+        old=ledger();old['Accounts'].append(old['Accounts'][0]);self.assertRaises(ValueError,migrate,C,old)
+if __name__=='__main__': unittest.main(verbosity=2)
