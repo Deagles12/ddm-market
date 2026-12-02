@@ -4,6 +4,23 @@ from pathlib import Path
 from check_config import validate
 
 
+def load_target_config(config_path, ledger_path, items_path=None):
+    config = json.loads(config_path.read_text(encoding='utf-8-sig'))
+    if items_path is None:
+        profile_items = ledger_path.with_name('Items.json')
+        if not profile_items.exists():
+            if profile_items.with_suffix('.json.bak').exists():
+                raise ValueError(f'{profile_items} is missing but its backup exists; review the catalog or pass --items')
+            return config
+        items_path = profile_items
+    catalog = json.loads(items_path.read_text(encoding='utf-8-sig'))
+    if not isinstance(catalog, dict) or not isinstance(catalog.get('Products'), list) or not catalog['Products']:
+        raise ValueError(f'{items_path}: expected a non-empty Products array')
+    if not isinstance(config, dict):
+        raise ValueError(f'{config_path}: expected a config object')
+    return dict(config, Products=catalog['Products'])
+
+
 def migrate(config, ledger, allow_remove=False, allow_clamp=False):
     errors=validate(config)
     if errors: raise ValueError('; '.join(errors))
@@ -56,15 +73,24 @@ def migrate(config, ledger, allow_remove=False, allow_clamp=False):
 
 
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('config',type=Path);a.add_argument('ledger',type=Path);a.add_argument('--output',type=Path);a.add_argument('--allow-remove',action='store_true');a.add_argument('--allow-clamp',action='store_true');args=a.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('config', type=Path)
+    parser.add_argument('ledger', type=Path)
+    parser.add_argument('--items', type=Path, help='Target editor catalog; defaults to Items.json beside the ledger when present')
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--allow-remove', action='store_true')
+    parser.add_argument('--allow-clamp', action='store_true')
+    args = parser.parse_args()
     try:
         if (args.ledger.parent/'Pending.json').exists(): raise ValueError('Pending.json exists; reconcile before migration')
-        cfg=json.loads(args.config.read_text(encoding='utf-8-sig')); ledger=json.loads(args.ledger.read_text(encoding='utf-8-sig'))
+        cfg = load_target_config(args.config, args.ledger, args.items)
+        ledger = json.loads(args.ledger.read_text(encoding='utf-8-sig'))
         out, changes=migrate(cfg,ledger,args.allow_remove,args.allow_clamp)
         for change in changes: print(change)
         print(f'Accounts preserved: {len(out["Accounts"])}; products: {len(out["Stocks"])}; revision: {out["Revision"]}')
         if args.output:
-            if args.output.resolve() in (args.config.resolve(),args.ledger.resolve()) or args.output.name in ('Pending.json','Ledger.previous.json'): raise ValueError('Output must be a separate new file')
+            if args.output.resolve() in (args.config.resolve(), args.ledger.resolve()) or args.output.name.casefold() in ('pending.json', 'ledger.previous.json', 'items.json', 'items.json.bak'):
+                raise ValueError('Output must be a separate new file')
             with args.output.open('x',encoding='utf-8') as f: json.dump(out,f,indent=2);f.write('\n')
             print('Candidate written. Review and back up before installing on a stopped server.')
         else: print('Dry run; no file written.')

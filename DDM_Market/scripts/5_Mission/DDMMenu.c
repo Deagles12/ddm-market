@@ -212,7 +212,7 @@ class DDMMenu extends UIScriptedMenu {
   if (!m_Waiting && m_Filter != m_SentFilter && GetGame().GetTime() - m_FilterChanged >= 550) { m_Page = 0; Send(DDMProtocol.REFRESH, ""); }
   Detail();
   UpdateCart();
-  layoutRoot.FindAnyWidget("Prev").Enable(!m_Waiting && m_Page > 0);
+  layoutRoot.FindAnyWidget("Prev").Enable(!m_Waiting && m_Snapshot && m_Page > 0);
   layoutRoot.FindAnyWidget("Next").Enable(!m_Waiting && m_Snapshot && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total);
   if (m_Icons && m_BuyLabel) {
    bool hovered = m_Icons.Hover(m_Buy) && m_CanBuyFocus;
@@ -255,7 +255,7 @@ class DDMMenu extends UIScriptedMenu {
   }
   if (entries == "") entries = "Basket is empty";
   m_Icons.Tip(m_CartSummary, entries);
-  if (m_SellBulk) m_SellBulk.Enable(!m_Waiting && m_Snapshot && m_Snapshot.AllowSell && m_Loot.Count() > 0);
+  if (m_SellBulk) m_SellBulk.Enable(CanSellBulk());
   m_CartAdd.Enable(active && row && row.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
   m_CartClear.Enable(!m_Waiting && m_Cart.Count() > 0);
   m_CartCheckout.Enable(active && m_Cart.Count() > 0 && total <= m_Snapshot.Balance);
@@ -572,7 +572,7 @@ class DDMMenu extends UIScriptedMenu {
    else { m_Loot.Insert(lootRow.ClassName); Rebuild(); }
    return true;
   }
-  if (name == "SellBulk" && !m_Waiting && m_Snapshot && m_Snapshot.AllowSell && m_Loot.Count() > 0) {
+  if (name == "SellBulk" && CanSellBulk()) {
    Send(DDMProtocol.SELL_BULK, "", m_Loot);
    m_Loot.Clear(); Rebuild(); return true;
   }
@@ -584,5 +584,8 @@ class DDMMenu extends UIScriptedMenu {
    if (name == "Sell" && m_Snapshot.AllowSell && r.CanSell) { Send(DDMProtocol.SELL, r.ClassName); return true; }
   }
   return super.OnClick(w, x, y, button);
+ }
+ protected bool CanSellBulk() {
+  return !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowSell && m_Loot.Count() > 0;
  }
 };

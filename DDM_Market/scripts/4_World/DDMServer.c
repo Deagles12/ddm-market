@@ -5,6 +5,7 @@ class DDMServer {
  static const string STATE = "$profile:DDM_Market/Ledger.json";
  static const string JOURNAL = "$profile:DDM_Market/Pending.json";
  static const string BACKUP = "$profile:DDM_Market/Ledger.previous.json";
+  static const int MAX_REVISION = 1999999999;
  protected ref map<int, ref map<string, bool>> m_ZoneClasses = new map<int, ref map<string, bool>>();
  protected ref map<int, ref DDMBulletinCache> m_Bulletins = new map<int, ref DDMBulletinCache>();
  protected ref map<int, Object> m_Terminals = new map<int, Object>();
@@ -204,7 +205,7 @@ class DDMServer {
   return true;
  }
  protected bool ValidateState() {
-  if (!m_State || (m_State.Version != 1 && m_State.Version != 2 && m_State.Version != 3) || m_State.Revision < 1 || m_State.Revision >= 2000000000 || m_State.Pending != "" || !m_State.Accounts || !m_State.Stocks) return false;
+  if (!m_State || (m_State.Version != 1 && m_State.Version != 2 && m_State.Version != 3) || m_State.Revision < 1 || m_State.Revision > MAX_REVISION || m_State.Pending != "" || !m_State.Accounts || !m_State.Stocks) return false;
   if (!m_State.News || m_State.News.Count() > 24) return false;
   if (m_State.Stocks.Count() != m_Config.Products.Count() || !m_State.History || !m_State.Orders || !m_State.Contributions || m_State.History.Count() > DDMProtocol.MAX_PRODUCTS * DDMProtocol.MAX_HISTORY || m_State.Orders.Count() > 1000 || m_State.Contributions.Count() > 10000) return false;
   map<string, bool> ids = new map<string, bool>();
@@ -289,6 +290,7 @@ class DDMServer {
   return BeginEntry(string.Format("%1 | %2 | %3 | %4 | rev %5", op, a.Id, p.ClassName, price, m_State.Revision));
  }
  protected bool BeginEntry(string entry) {
+  if (m_State.Revision >= MAX_REVISION) return false;
   m_State.Pending = entry;
   DDMJournal journal = new DDMJournal();
   journal.Entry = m_State.Pending; journal.Revision = m_State.Revision;
@@ -328,7 +330,7 @@ class DDMServer {
   if (!m_Ready) { Reply(player, null, "Market disabled or locked."); return; }
   int zone = ResolveZone(player);
   if (zone == -2) { Reply(player, null, "Move closer to the configured market zone."); return; }
-  if (m_State.Revision >= 1999999999) { m_Ready = false; Reply(player, null, "Revision limit; contact admin."); return; }
+  if (m_State.Revision >= MAX_REVISION) { Reply(player, null, "Revision limit; contact admin."); return; }
   if (m_State.Pending != "") { Reply(player, null, "Transaction pending. Refresh shortly."); return; }
   if (op != DDMProtocol.REFRESH && op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK) return;
   if (op == DDMProtocol.SELL_BULK && !m_Config.SmartInventory) { Reply(player, null, "Smart Inventory is disabled."); return; }
@@ -962,6 +964,7 @@ class DDMServer {
  }
  protected void EconomyTick() {
   if (!m_Ready || !GetGame().IsServer() || m_State.Pending != "") return;
+  if (m_State.Revision >= MAX_REVISION) return;
   bool changed = RefreshDemand();
   if (RecordHistory(false)) changed = true; if (EnsureCommunityOrder()) changed = true;
   if (changed) { m_State.Revision++; if (!Save()) m_Ready = false; }
@@ -1381,6 +1384,7 @@ class DDMServer {
 
  protected bool EditorRegisterProduct(string cls, int requestedInitial = -1, int requestedCapacity = 0) {
   if (m_Products.Contains(cls)) return true;
+  if (m_State.Revision >= MAX_REVISION) return false;
   if (!EditorSafeKey(cls, 80) || m_Config.Products.Count() >= DDMProtocol.MAX_PRODUCTS) return false;
   if (IsProtected(cls) || !GetGame().IsKindOf(cls, "Inventory_Base") || GetGame().IsKindOf(cls, "Transport")) return false;
   string path = "CfgVehicles " + cls;
@@ -1504,13 +1508,20 @@ class DDMServer {
      DDMTraderRule previousRule = candidate.Rules[i];
      candidate.Rules[i] = EditorRuleWithEnabled(previousRule.ClassName, previousRule, request.Enabled);
     }
-   } else {
-    map<string, ref DDMTraderRule> changedRules = new map<string, ref DDMTraderRule>();
-    foreach (DDMTraderRule row: candidate.Rules) changedRules.Set(row.ClassName, row);
-    foreach (DDMProduct product: m_Config.Products) {
-     if (product.Category != request.Category) continue;
-     changedRules.Set(product.ClassName, EditorRuleWithEnabled(product.ClassName, trader.Index.Get(product.ClassName), request.Enabled));
-    }
+    } else {
+     map<string, ref DDMTraderRule> changedRules = new map<string, ref DDMTraderRule>();
+     foreach (DDMTraderRule row: candidate.Rules) changedRules.Set(row.ClassName, row);
+     string requestedCategory = request.Category;
+     requestedCategory.ToLower();
+     bool matchedCategory = false;
+     foreach (DDMProduct product: m_Config.Products) {
+      string productCategory = product.Category;
+      productCategory.ToLower();
+      if (productCategory != requestedCategory) continue;
+      matchedCategory = true;
+      changedRules.Set(product.ClassName, EditorRuleWithEnabled(product.ClassName, trader.Index.Get(product.ClassName), request.Enabled));
+     }
+     if (!matchedCategory) { EditorReply(player, sender, request, "No items in that category."); return; }
     candidate.Rules.Clear();
     foreach (string clsKey, DDMTraderRule changedRule: changedRules) candidate.Rules.Insert(changedRule);
    }
@@ -1522,8 +1533,7 @@ class DDMServer {
     cls = held.GetType();
    }
    if (request.Op != DDMEditorProtocol.RULE && !EditorRegisterProduct(cls, request.InitialStock, request.MaxStock)) { EditorReply(player, sender, request, "Class is unsupported or catalog save failed."); return; }
-   DDMTraderRule rule = new DDMTraderRule();
-   rule.ClassName = cls;
+    DDMTraderRule rule = EditorRuleWithEnabled(cls, trader.Index.Get(cls), true);
    if (request.Op == DDMEditorProtocol.RULE) {
     rule.Enabled = request.Enabled; rule.Buy = request.Buy; rule.Sell = request.Sell;
     rule.BuyPrice = request.BuyPrice; rule.SellPrice = request.SellPrice; rule.InitialStock = request.InitialStock;

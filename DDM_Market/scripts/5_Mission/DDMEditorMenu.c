@@ -109,7 +109,8 @@ class DDMEditorMenu extends UIScriptedMenu {
   if (body) body.Show(m_Snapshot.Authorized);
   m_Status.SetText(m_Snapshot.Status);
   if (!m_Snapshot.Authorized) return;
-  if (m_Snapshot.Selected != "") m_Selected = m_Snapshot.Selected;
+   if (m_Selected != m_Snapshot.Selected) ClearItemSelection();
+   m_Selected = m_Snapshot.Selected;
   m_Page = m_Snapshot.Page;
   m_Traders.ClearItems();
   int selectedRow = -1;
@@ -125,26 +126,39 @@ class DDMEditorMenu extends UIScriptedMenu {
   if (trader) {
    m_SelectedLabel.SetText(trader.Name + "  |  " + trader.Position.ToString());
    if (m_LoadAppearance) SetAppearance(trader);
-  } else m_SelectedLabel.SetText("Select a trader or capture a new position");
+   } else {
+    m_Selected = "";
+    ClearItemSelection();
+    m_SelectedLabel.SetText("Select a trader or capture a new position");
+   }
   if (m_Snapshot.Captured) m_SelectedLabel.SetText("Captured: " + m_Snapshot.Position.ToString());
   m_LoadAppearance = false;
   m_Items.ClearItems();
+  bool foundItem = false;
   for (int k = 0; k < m_Snapshot.Items.Count(); k++) {
    DDMEditorItemRow item = m_Snapshot.Items[k];
    string mark = "OFF";
    if (item.Rule.Enabled) mark = "ON";
    m_Items.AddItem(string.Format("%1 | %2 | %3 | %4/%5", mark, item.Label, item.Category, item.Stock, item.Capacity), null, 0);
-   if (item.ClassName == m_CurrentItem) m_Items.SelectRow(k);
+   if (item.ClassName == m_CurrentItem) { m_Items.SelectRow(k); foundItem = true; }
   }
+  if (!foundItem && m_CurrentItem != "") ClearItemSelection();
   TextWidget page = TextWidget.Cast(layoutRoot.FindAnyWidget("PageInfo"));
   if (page) page.SetText(string.Format("PAGE %1  |  %2 ITEMS", m_Page + 1, m_Snapshot.Total));
  }
- protected void SetAppearance(DDMEditorTraderRow row) {
+  protected void SetAppearance(DDMEditorTraderRow row) {
   WriteText("TraderName", row.Name);
   WriteText("Outfit", row.Outfit);
   m_Model = row.Model;
-  ModelLabel();
- }
+   ModelLabel();
+  }
+  protected void ClearItemSelection() {
+   m_CurrentItem = "";
+   WriteText("ItemClass", "");
+   Check("ItemEnabled", false); Check("ItemBuy", false); Check("ItemSell", false); Check("ItemDynamic", false);
+   WriteText("BuyValue", ""); WriteText("SellValue", "");
+   WriteText("InitialValue", ""); WriteText("MaxValue", "");
+  }
  protected bool Send(int op, int mode = 0, bool apply = false) {
   PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
   int now = GetGame().GetTime();
@@ -183,6 +197,11 @@ class DDMEditorMenu extends UIScriptedMenu {
   return true;
  }
 
+ protected bool CurrentItemOnPage() {
+  int index = m_Items.GetSelectedRow();
+  return m_CurrentItem != "" && index >= 0 && index < m_Snapshot.Items.Count() && m_Snapshot.Items[index].ClassName == m_CurrentItem;
+ }
+
  protected void LoadSelectedItem() {
   int index = m_Items.GetSelectedRow();
   if (index < 0 || index >= m_Snapshot.Items.Count()) return;
@@ -208,17 +227,21 @@ class DDMEditorMenu extends UIScriptedMenu {
    ModelLabel();
    if (m_Model == "DDM_TradeTerminal") WriteText("Outfit", "");
   }
-  else if (key == "Create") {
-   m_Selected = ""; m_Page = 0;
+   else if (key == "Create") {
+    if (GetGame().GetTime() - m_SentAt < 450) return true;
+    ClearItemSelection();
+    m_Selected = ""; m_Page = 0;
    WriteText("TraderName", "General Store");
    WriteText("Outfit", "");
    m_Model = "DDM_TraderMale"; ModelLabel();
    Send(DDMEditorProtocol.CAPTURE);
   }
   else if (key == "OpenTrader") {
-   int index = m_Traders.GetSelectedRow();
-   if (index >= 0 && index < m_Snapshot.Traders.Count()) {
-    m_Selected = m_Snapshot.Traders[index].Id; m_Page = 0; m_LoadAppearance = true;
+    int index = m_Traders.GetSelectedRow();
+    if (index >= 0 && index < m_Snapshot.Traders.Count()) {
+     if (GetGame().GetTime() - m_SentAt < 450) return true;
+     if (m_Selected != m_Snapshot.Traders[index].Id) ClearItemSelection();
+     m_Selected = m_Snapshot.Traders[index].Id; m_Page = 0; m_LoadAppearance = true;
     Send(DDMEditorProtocol.LIST);
    }
   }
@@ -238,11 +261,14 @@ class DDMEditorMenu extends UIScriptedMenu {
    if (m_Delete) { Send(DDMEditorProtocol.DELETE, 0, true); m_Delete = false; }
    else { m_Delete = true; m_Status.SetText("Press Delete again to confirm."); }
   }
-  else if (key == "Filter" || key == "ActiveOnly") { m_Page = 0; Send(DDMEditorProtocol.LIST); }
-  else if (key == "Prev" && m_Page > 0) { m_Page--; Send(DDMEditorProtocol.LIST); }
-  else if (key == "Next" && (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total) { m_Page++; Send(DDMEditorProtocol.LIST); }
+  else if (key == "Filter" || key == "ActiveOnly") { int prev = m_Page; m_Page = 0; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
+  else if (key == "Prev" && m_Page > 0) { int prev = m_Page; m_Page--; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
+  else if (key == "Next" && (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total) { int prev = m_Page; m_Page++; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
   else if (key == "LoadItem") LoadSelectedItem();
-  else if (key == "SaveItem" && m_CurrentItem != "") Send(DDMEditorProtocol.RULE);
+  else if (key == "SaveItem") {
+   if (CurrentItemOnPage()) Send(DDMEditorProtocol.RULE);
+   else m_Status.SetText("Load the selected item before saving its rule.");
+  }
   else if (key == "AddHands") Send(DDMEditorProtocol.HANDS);
   else if (key == "AddClass") Send(DDMEditorProtocol.CLASSNAME);
   else if (key == "EnableAll") Send(DDMEditorProtocol.BULK, 0, true);

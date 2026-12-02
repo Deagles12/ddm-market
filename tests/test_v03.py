@@ -3,7 +3,7 @@ import copy, json, sys, unittest, tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'tools'))
 from check_config import validate
-from migrate_ledger import migrate
+from migrate_ledger import load_target_config, migrate
 C=json.loads((ROOT/'examples/Config.specialists.json').read_text())
 S=(ROOT/'DDM_Market/scripts/4_World/DDMServer.c').read_text()
 P=(ROOT/'DDM_Market/scripts/4_World/DDMPlayer.c').read_text()
@@ -35,4 +35,37 @@ class V03(unittest.TestCase):
         old=ledger();old['Pending']='BUY';self.assertRaises(ValueError,migrate,C,old)
     def test_migration_refuses_duplicates(self):
         old=ledger();old['Accounts'].append(old['Accounts'][0]);self.assertRaises(ValueError,migrate,C,old)
+
+    def test_migration_uses_editor_catalog(self):
+        with tempfile.TemporaryDirectory() as directory:
+            profile = Path(directory)
+            config_path = profile / 'Config.json'
+            ledger_path = profile / 'Ledger.json'
+            config_path.write_text(json.dumps(C), encoding='utf-8')
+            items_path = profile / 'Items.json'
+            added = dict(ClassName='EditorItem', Label='New', Category='Tools',
+                         BaseBuy=25, InitialStock=2, Capacity=10)
+            items_path.write_text(json.dumps({'Products': C['Products'] + [added]}), encoding='utf-8')
+
+            old = ledger()
+            old['Stocks'].append({'ClassName': 'EditorItem', 'Count': 6})
+            config = load_target_config(config_path, ledger_path)
+            candidate, changes = migrate(config, old)
+            self.assertEqual(candidate['Stocks'], old['Stocks'])
+            self.assertEqual(candidate['Accounts'], old['Accounts'])
+            self.assertEqual(changes, [])
+
+            explicit = profile / 'Items.new.json'
+            explicit.write_text(json.dumps({'Products': C['Products']}), encoding='utf-8')
+            config = load_target_config(config_path, ledger_path, explicit)
+            with self.assertRaisesRegex(ValueError, '--allow-remove'):
+                migrate(config, old)
+
+            items_path.rename(profile / 'Items.json.bak')
+            with self.assertRaisesRegex(ValueError, 'backup exists'):
+                load_target_config(config_path, ledger_path)
+            items_path.write_text('{"Products": []}', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'non-empty Products'):
+                load_target_config(config_path, ledger_path)
+
 if __name__=='__main__': unittest.main(verbosity=2)
