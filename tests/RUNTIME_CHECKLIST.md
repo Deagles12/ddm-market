@@ -66,3 +66,11 @@
 - Add an eligible item from hands and by classname. Verify a new item appears in Items.json and ledger with the requested stock and the held item remains untouched.
 - Apply individual, category and all-catalog rules. Verify purchase-only and sale-only offers, price bounds, unchanged existing stock, and stale quote rejection at the edited trader.
 - Lock or deny writes to the selected trader file in an isolated profile. Verify the editor reports failure and the existing working configuration remains active.
+
+## Local release smoke test
+
+1. Start the matching dedicated server without mods on a copied mission and a fresh profile. For a separate server installation, include the official `battleye` directory. Record the DayZ version, command line, console output and RPT: a generic `Server creation failed` can mask `BattlEye initialization failed`, which appeared only in the server console on the local test host. Require `Player connect enabled` in the vanilla control before interpreting a modded startup failure.
+2. Start the same server with the release PBO on a separate profile. Require `[DDM] Ready`. Connect a matching DayZ client with that PBO; use a configured market zone, a test catalog with a stocked item, and an allowlisted editor account.
+3. At the market, press F6, select the stocked item, buy one, and record item count, wallet, stock and ledger revision. With the pristine, empty purchased item in hands, refresh and sell it back. Verify inventory, wallet and stock again. Close and reopen F6, then restart the server cleanly and recheck the ledger and inventory.
+4. Press F7, open an existing trader, load an item rule, and change the filter so that item disappears. Saving must not change the hidden rule. Reload the item, apply a rule, and confirm that the market reflects the new permissions; restart and check that the rule persists.
+5. On a separate copy of the test profile and character storage, interrupt the server after an inventory mutation but before journal cleanup. On restart require the market to stay locked if `Pending.json` exists. Run `python tools/inspect_recovery.py <profile>/DDM_Market` and compare the ledger, backup and journal with actual inventory. Treat the physical inventory outcome as an observation; the journal does not guarantee which inventory state DayZ persisted.

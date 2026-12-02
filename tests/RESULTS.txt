@@ -1,3 +1,9 @@
+Local release smoke, 2026-12-03
+Offline: 60 checks passed (Python unittest, including check_source.py).
+DayZ 1.30.164423.89: without the official battleye directory, the isolated vanilla server showed "BattlEye initialization failed" in its console and "Server creation failed" in its title. Restoring that directory let vanilla reach "Player connect enabled".
+Release PBO: the first modded launch then reached Mission compilation and exposed a duplicate local variable in editor pagination. After the fix, the rebuilt PBO compiled Game, World and Mission, logged "[DDM] Ready", and reached "Player connect enabled".
+Recovery smoke: a separate copy of the profile with a synthetic Pending.json at ledger revision 1 logged "Pending journal exists; manual reconciliation required". This confirms startup lockout on a pending marker; it does not exercise a crash during inventory persistence.
+
 Market Editor, 2026-12-01
 Offline: 59 checks passed (Python unittest).
 Studio build 20261201-212647-70306dd1. Exact release PBO compiled World and Mission on DayZ 1.30 and reached player-connect readiness on vanilla port 2557. Two enabled trader files restored only one actor each with the configured position and facing. Latest launch also restored them after restart.

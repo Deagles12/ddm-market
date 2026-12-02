@@ -197,6 +197,12 @@ class DDMEditorMenu extends UIScriptedMenu {
   return true;
  }
 
+ protected void RequestPage(int page) {
+  int previousPage = m_Page;
+  m_Page = page;
+  if (!Send(DDMEditorProtocol.LIST)) m_Page = previousPage;
+ }
+
  protected bool CurrentItemOnPage() {
   int index = m_Items.GetSelectedRow();
   return m_CurrentItem != "" && index >= 0 && index < m_Snapshot.Items.Count() && m_Snapshot.Items[index].ClassName == m_CurrentItem;
@@ -261,9 +267,9 @@ class DDMEditorMenu extends UIScriptedMenu {
    if (m_Delete) { Send(DDMEditorProtocol.DELETE, 0, true); m_Delete = false; }
    else { m_Delete = true; m_Status.SetText("Press Delete again to confirm."); }
   }
-  else if (key == "Filter" || key == "ActiveOnly") { int prev = m_Page; m_Page = 0; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
-  else if (key == "Prev" && m_Page > 0) { int prev = m_Page; m_Page--; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
-  else if (key == "Next" && (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total) { int prev = m_Page; m_Page++; if (!Send(DDMEditorProtocol.LIST)) m_Page = prev; }
+  else if (key == "Filter" || key == "ActiveOnly") RequestPage(0);
+  else if (key == "Prev" && m_Page > 0) RequestPage(m_Page - 1);
+  else if (key == "Next" && (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total) RequestPage(m_Page + 1);
   else if (key == "LoadItem") LoadSelectedItem();
   else if (key == "SaveItem") {
    if (CurrentItemOnPage()) Send(DDMEditorProtocol.RULE);
