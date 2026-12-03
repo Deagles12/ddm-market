@@ -1,0 +1,286 @@
+class DDMEditorMenu extends UIScriptedMenu {
+ protected TextListboxWidget m_Traders;
+ protected ref DDMIconRack m_Icons;
+ protected TextListboxWidget m_Items;
+ protected TextWidget m_Status;
+ protected TextWidget m_SelectedLabel;
+ protected ref DDMEditorSnapshot m_Snapshot;
+ protected string m_Selected;
+ protected string m_CurrentItem;
+ protected string m_Model = "DDM_TraderMale";
+ protected int m_Seen;
+ protected int m_Page;
+ protected int m_SentAt;
+ protected bool m_Delete;
+ protected bool m_LoadAppearance;
+ protected bool m_Advanced;
+
+ override Widget Init() {
+  layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/editor.layout");
+  if (!layoutRoot) { Print("[DDM UI] Failed to load Editor layout"); return null; }
+  m_Traders = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Traders"));
+  m_Items = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Items"));
+  m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
+  m_SelectedLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SelectedLabel"));
+  Widget body = layoutRoot.FindAnyWidget("Body");
+  if (body) body.Show(false);
+  m_Icons = new DDMIconRack(layoutRoot);
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Filter"), "Apply search and category filters");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Advanced"), "Show prices and stock limits");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Create"), "Create trader at your position");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Delete"), "Delete selected trader");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddClass"), "Add selected classname");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("AddHands"), "Add item held in hands");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close editor");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
+  m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
+  SetAdvanced(false);
+  return layoutRoot;
+ }
+
+ override void OnShow() {
+  super.OnShow();
+  if (!m_Status || !m_Traders || !m_Items) return;
+  layoutRoot.Show(true);
+  Print("[DDM UI] Editor opened");
+  PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+  if (!player) return;
+  m_Seen = player.DDMEditorClientRevision;
+  m_Status.SetText("Checking server access...");
+  Send(DDMEditorProtocol.LIST);
+ }
+
+ override void OnHide() {
+  Print("[DDM UI] Editor closed");
+  super.OnHide();
+ }
+
+ override void Update(float timeslice) {
+  super.Update(timeslice);
+  if (m_Icons) m_Icons.Hover(null);
+  if (!m_Status || !m_Traders || !m_Items) return;
+  PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+  if (!player || !player.IsAlive() || player.IsUnconscious() || GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
+  if (m_Seen == player.DDMEditorClientRevision) return;
+  m_Seen = player.DDMEditorClientRevision;
+  m_Snapshot = player.DDMEditorSnapshotClient;
+  if (!m_Snapshot) return;
+  Render();
+ }
+
+ protected EditBoxWidget Field(string key) { return EditBoxWidget.Cast(layoutRoot.FindAnyWidget(key)); }
+ protected string ReadText(string key) {
+  EditBoxWidget field = Field(key);
+  if (field) return field.GetText();
+  return "";
+ }
+ protected void WriteText(string key, string value) {
+  EditBoxWidget field = Field(key);
+  if (field) field.SetText(value);
+ }
+ protected bool Checked(string key) {
+  CheckBoxWidget field = CheckBoxWidget.Cast(layoutRoot.FindAnyWidget(key));
+  return field && field.IsChecked();
+ }
+ protected void Check(string key, bool value) {
+  CheckBoxWidget field = CheckBoxWidget.Cast(layoutRoot.FindAnyWidget(key));
+  if (field) field.SetChecked(value);
+ }
+ protected void SetAdvanced(bool open) {
+  m_Advanced = open;
+  Widget panel = layoutRoot.FindAnyWidget("AdvancedFields");
+  if (panel) panel.Show(open);
+ }
+ protected void ModelLabel() {
+  ButtonWidget modelButton = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Model"));
+  if (!modelButton) return;
+  string caption = "MODEL: MALE";
+  if (m_Model == "DDM_TraderFemale") caption = "MODEL: FEMALE";
+  if (m_Model == "DDM_TradeTerminal") caption = "MODEL: TERMINAL";
+  modelButton.SetText(caption);
+ }
+ protected DDMEditorTraderRow CurrentTrader() {
+  if (!m_Snapshot) return null;
+  foreach (DDMEditorTraderRow trader: m_Snapshot.Traders) if (trader.Id == m_Selected) return trader;
+  return null;
+ }
+ protected void Render() {
+  Widget body = layoutRoot.FindAnyWidget("Body");
+  if (body) body.Show(m_Snapshot.Authorized);
+  m_Status.SetText(m_Snapshot.Status);
+  if (!m_Snapshot.Authorized) return;
+   if (m_Selected != m_Snapshot.Selected) ClearItemSelection();
+   m_Selected = m_Snapshot.Selected;
+  m_Page = m_Snapshot.Page;
+  m_Traders.ClearItems();
+  int selectedRow = -1;
+  for (int i = 0; i < m_Snapshot.Traders.Count(); i++) {
+   DDMEditorTraderRow row = m_Snapshot.Traders[i];
+   string state = "ON";
+   if (!row.Enabled) state = "OFF";
+   m_Traders.AddItem(string.Format("%1 | %2 | %3 items | %4", row.Name, state, row.Count, row.Model), null, 0);
+   if (row.Id == m_Selected) selectedRow = i;
+  }
+  if (selectedRow >= 0) m_Traders.SelectRow(selectedRow);
+  DDMEditorTraderRow trader = CurrentTrader();
+  if (trader) {
+   m_SelectedLabel.SetText(trader.Name + "  |  " + trader.Position.ToString());
+   if (m_LoadAppearance) SetAppearance(trader);
+   } else {
+    m_Selected = "";
+    ClearItemSelection();
+    m_SelectedLabel.SetText("Select a trader or capture a new position");
+   }
+  if (m_Snapshot.Captured) m_SelectedLabel.SetText("Captured: " + m_Snapshot.Position.ToString());
+  m_LoadAppearance = false;
+  m_Items.ClearItems();
+  bool foundItem = false;
+  for (int k = 0; k < m_Snapshot.Items.Count(); k++) {
+   DDMEditorItemRow item = m_Snapshot.Items[k];
+   string mark = "OFF";
+   if (item.Rule.Enabled) mark = "ON";
+   m_Items.AddItem(string.Format("%1 | %2 | %3 | %4/%5", mark, item.Label, item.Category, item.Stock, item.Capacity), null, 0);
+   if (item.ClassName == m_CurrentItem) { m_Items.SelectRow(k); foundItem = true; }
+  }
+  if (!foundItem && m_CurrentItem != "") ClearItemSelection();
+  TextWidget page = TextWidget.Cast(layoutRoot.FindAnyWidget("PageInfo"));
+  if (page) page.SetText(string.Format("PAGE %1  |  %2 ITEMS", m_Page + 1, m_Snapshot.Total));
+ }
+  protected void SetAppearance(DDMEditorTraderRow row) {
+  WriteText("TraderName", row.Name);
+  WriteText("Outfit", row.Outfit);
+  m_Model = row.Model;
+   ModelLabel();
+  }
+  protected void ClearItemSelection() {
+   m_CurrentItem = "";
+   WriteText("ItemClass", "");
+   Check("ItemEnabled", false); Check("ItemBuy", false); Check("ItemSell", false); Check("ItemDynamic", false);
+   WriteText("BuyValue", ""); WriteText("SellValue", "");
+   WriteText("InitialValue", ""); WriteText("MaxValue", "");
+  }
+ protected bool Send(int op, int mode = 0, bool apply = false) {
+  PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+  int now = GetGame().GetTime();
+  if (!player || (m_SentAt > 0 && now - m_SentAt < 450)) return false;
+  m_SentAt = now;
+  DDMEditorRequest request = new DDMEditorRequest();
+  request.Op = op;
+  request.Id = m_Selected;
+  DDMEditorTraderRow trader = CurrentTrader();
+  if (trader) request.Revision = trader.Revision;
+  request.Name = ReadText("TraderName");
+  request.Model = m_Model;
+  request.Outfit = ReadText("Outfit");
+  request.Filter = ReadText("Search");
+  request.Category = ReadText("Category");
+  request.Page = m_Page;
+  request.ActiveOnly = Checked("ActiveOnly");
+  request.Mode = mode;
+  request.ClassName = m_CurrentItem;
+  if (op == DDMEditorProtocol.CLASSNAME) request.ClassName = ReadText("ItemClass");
+  request.Enabled = Checked("ItemEnabled");
+  if (op == DDMEditorProtocol.BULK) request.Enabled = apply;
+  request.Buy = Checked("ItemBuy");
+  request.Sell = Checked("ItemSell");
+  request.Dynamic = Checked("ItemDynamic");
+  request.BuyPrice = ReadText("BuyValue").ToInt();
+  request.SellPrice = ReadText("SellValue").ToInt();
+  request.InitialStock = ReadText("InitialValue").ToInt();
+  request.MaxStock = ReadText("MaxValue").ToInt();
+  if ((op == DDMEditorProtocol.HANDS || op == DDMEditorProtocol.CLASSNAME) && !m_Advanced) {
+   request.InitialStock = -1;
+   request.MaxStock = 0;
+  }
+  request.Confirm = apply;
+  player.DDMEditorSend(request);
+  return true;
+ }
+
+ protected void RequestPage(int page) {
+  int previousPage = m_Page;
+  m_Page = page;
+  if (!Send(DDMEditorProtocol.LIST)) m_Page = previousPage;
+ }
+
+ protected bool CurrentItemOnPage() {
+  int index = m_Items.GetSelectedRow();
+  return m_CurrentItem != "" && index >= 0 && index < m_Snapshot.Items.Count() && m_Snapshot.Items[index].ClassName == m_CurrentItem;
+ }
+
+ protected void LoadSelectedItem() {
+  int index = m_Items.GetSelectedRow();
+  if (index < 0 || index >= m_Snapshot.Items.Count()) return;
+  DDMEditorItemRow row = m_Snapshot.Items[index];
+  m_CurrentItem = row.ClassName;
+  WriteText("ItemClass", row.ClassName);
+  Check("ItemEnabled", row.Rule.Enabled); Check("ItemBuy", row.Rule.Buy); Check("ItemSell", row.Rule.Sell); Check("ItemDynamic", row.Rule.Dynamic);
+  WriteText("BuyValue", row.Rule.BuyPrice.ToString()); WriteText("SellValue", row.Rule.SellPrice.ToString());
+  WriteText("InitialValue", row.Rule.InitialStock.ToString()); WriteText("MaxValue", row.Rule.MaxStock.ToString());
+  m_Status.SetText(string.Format("%1 | global buy base %2 | global stock %3/%4", row.ClassName, row.BaseBuy, row.Stock, row.Capacity));
+ }
+
+ override bool OnClick(Widget w, int x, int y, int button) {
+  if (!w) return false;
+  string key = w.GetName();
+  if (key == "Close") { Close(); return true; }
+  if (!m_Snapshot || !m_Snapshot.Authorized) return false;
+  if (key != "Delete") m_Delete = false;
+  if (key == "Model") {
+   if (m_Model == "DDM_TraderMale") m_Model = "DDM_TraderFemale";
+   else if (m_Model == "DDM_TraderFemale") m_Model = "DDM_TradeTerminal";
+   else m_Model = "DDM_TraderMale";
+   ModelLabel();
+   if (m_Model == "DDM_TradeTerminal") WriteText("Outfit", "");
+  }
+   else if (key == "Create") {
+    if (GetGame().GetTime() - m_SentAt < 450) return true;
+    ClearItemSelection();
+    m_Selected = ""; m_Page = 0;
+   WriteText("TraderName", "General Store");
+   WriteText("Outfit", "");
+   m_Model = "DDM_TraderMale"; ModelLabel();
+   Send(DDMEditorProtocol.CAPTURE);
+  }
+  else if (key == "OpenTrader") {
+    int index = m_Traders.GetSelectedRow();
+    if (index >= 0 && index < m_Snapshot.Traders.Count()) {
+     if (GetGame().GetTime() - m_SentAt < 450) return true;
+     if (m_Selected != m_Snapshot.Traders[index].Id) ClearItemSelection();
+     m_Selected = m_Snapshot.Traders[index].Id; m_Page = 0; m_LoadAppearance = true;
+    Send(DDMEditorProtocol.LIST);
+   }
+  }
+  else if (key == "Move" && CurrentTrader()) { SetAppearance(CurrentTrader()); Send(DDMEditorProtocol.CAPTURE, 1); }
+  else if (key == "Duplicate" && CurrentTrader()) {
+   SetAppearance(CurrentTrader());
+   WriteText("TraderName", CurrentTrader().Name + " Copy");
+   Send(DDMEditorProtocol.CAPTURE, 2);
+  }
+  else if (key == "Place" && m_Snapshot.Captured && !m_Snapshot.Pending) {
+   Send(DDMEditorProtocol.PLACE);
+  }
+  else if (key == "Cancel") Send(DDMEditorProtocol.CANCEL);
+  else if (key == "SaveTrader") Send(DDMEditorProtocol.SAVE);
+  else if (key == "Toggle") Send(DDMEditorProtocol.TOGGLE);
+  else if (key == "Delete") {
+   if (m_Delete) { Send(DDMEditorProtocol.DELETE, 0, true); m_Delete = false; }
+   else { m_Delete = true; m_Status.SetText("Press Delete again to confirm."); }
+  }
+  else if (key == "Filter" || key == "ActiveOnly") RequestPage(0);
+  else if (key == "Prev" && m_Page > 0) RequestPage(m_Page - 1);
+  else if (key == "Next" && (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total) RequestPage(m_Page + 1);
+  else if (key == "LoadItem") LoadSelectedItem();
+  else if (key == "SaveItem") {
+   if (CurrentItemOnPage()) Send(DDMEditorProtocol.RULE);
+   else m_Status.SetText("Load the selected item before saving its rule.");
+  }
+  else if (key == "AddHands") Send(DDMEditorProtocol.HANDS);
+  else if (key == "AddClass") Send(DDMEditorProtocol.CLASSNAME);
+  else if (key == "EnableAll") Send(DDMEditorProtocol.BULK, 0, true);
+  else if (key == "DisableAll") Send(DDMEditorProtocol.BULK);
+  else if (key == "Advanced") SetAdvanced(!m_Advanced);
+  else return super.OnClick(w, x, y, button);
+  return true;
+ }
+};

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+  "small_model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+  "default_agent": "coordinator",
+  "agent": {
+    "coordinator": {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "mode": "primary",
+      "description": "Main coordinator agent for task orchestration and delegation"
+    },
+    "worker-ernie": {
+      "model": "openrouter/baidu/ernie-5.5-flash-preview:free",
+      "mode": "subagent",
+      "description": "Worker agent using Ernie 5.5 Flash for fast parallel tasks"
+    },
+    "worker-nemotron-vl": {
+      "model": "openrouter/nvidia/nemotron-3.5-super-vl:free",
+      "mode": "subagent",
+      "description": "Worker agent with vision capabilities using Nemotron 3.5 Super VL"
+    },
+    "worker-nemotron-ultra": {
+      "model": "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
+      "mode": "subagent",
+      "description": "Worker agent using Nemotron 3 Ultra for complex reasoning tasks"
+    }
+  },
+  "permission": {
+    "edit": "allow",
+    "bash": "allow",
+    "glob": "allow",
+    "grep": "allow",
+    "list": "allow",
+    "read": "allow",
+    "task": "allow",
+    "webfetch": "allow",
+    "skill": "allow"
+  },
+  "skills": {
+    "paths": [
+      ".opencode/skills",
+      "C:\\Users\\npidv\\.agents\\skills"
+    ]
+  }
+}

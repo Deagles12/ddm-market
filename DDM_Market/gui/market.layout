@@ -154,17 +154,61 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
      {
       ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:right" ignorepointer 1 }
      } }
-    FrameWidgetClass DetailPanel { position 0.731250 0.210145 size 0.247917 0.619565 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
-     {
-      PanelWidgetClass DetailSurface { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
-      TextWidgetClass Detail { position 0.050420 0.020468 size 0.731092 0.090643 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select an item" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 21 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      ButtonWidgetClass Favorite { position 0.823529 0.020468 size 0.130252 0.087719 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
-       {
-        PanelWidgetClass FavoriteActive { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
-        ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:heart" ignorepointer 1 }
-       } }
-      ItemPreviewWidgetClass Preview { position 0.046218 0.114035 size 0.907563 0.38 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1 }
-      ImageWidgetClass DetailsRule { position 0.046218 0.470760 size 0.907563 0.002924 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" ignorepointer 1 }
+      FrameWidgetClass DetailPanel { position 0.731250 0.210145 size 0.247917 0.619565 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
+      {
+       PanelWidgetClass DetailSurface { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+       TextWidgetClass Detail { position 0.050420 0.020468 size 0.600000 0.090643 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select an item" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 21 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+       ButtonWidgetClass Favorite { position 0.680000 0.020468 size 0.130252 0.087719 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+        {
+         PanelWidgetClass FavoriteActive { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
+         ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:heart" ignorepointer 1 }
+        } }
+       ButtonWidgetClass AttachmentsToggle { position 0.830000 0.020468 size 0.130252 0.087719 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+        {
+         PanelWidgetClass AttachmentsToggleActive { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
+         ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:settings" ignorepointer 1 }
+        } }
+       ButtonWidgetClass TryOn { position 0.830000 0.120000 size 0.130252 0.087719 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+        {
+         PanelWidgetClass TryOnActive { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
+         ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:preview" ignorepointer 1 }
+        } }
+        ItemPreviewWidgetClass Preview { position 0.046218 0.114035 size 0.907563 0.38 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1 }
+        FrameWidgetClass AttachmentSlotsPanel { position 0.046218 0.505000 size 0.907563 0.280000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 visible 0
+        {
+         TextWidgetClass AttachmentSlotsHeader { position 0.050000 0.020000 size 0.900000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Attachments" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+         FrameWidgetClass AttachSlot0 { position 0.050000 0.120000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot0Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Optics" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot0Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+         FrameWidgetClass AttachSlot1 { position 0.530000 0.120000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot1Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Muzzle" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot1Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+         FrameWidgetClass AttachSlot2 { position 0.050000 0.220000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot2Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Handguard" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot2Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+         FrameWidgetClass AttachSlot3 { position 0.530000 0.220000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot3Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Buttstock" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot3Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+         FrameWidgetClass AttachSlot4 { position 0.050000 0.320000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot4Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Flashlight" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot4Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+         FrameWidgetClass AttachSlot5 { position 0.530000 0.320000 size 0.420000 0.080000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+          {
+           TextWidgetClass AttachSlot5Label { position 0.020000 0.000000 size 0.500000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Wrap" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+           ButtonWidgetClass AttachSlot5Toggle { position 0.550000 0.100000 size 0.400000 0.800000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "None" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" center "text valign" center color 1 1 1 1 }
+          } }
+        } }
+       ImageWidgetClass DetailsRule { position 0.046218 0.470760 size 0.907563 0.002924 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" ignorepointer 1 }
       FrameWidgetClass Metric0 { position 0.042017 0.491228 size 0.294118 0.067251 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
        {
         ImageWidgetClass MetricGlyph { position 0 0 size 22 22 hexactpos 1 vexactpos 1 hexactsize 1 vexactsize 1 ignorepointer 1 }
