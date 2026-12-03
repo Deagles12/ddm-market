@@ -1,591 +1,1032 @@
 class DDMMenu extends UIScriptedMenu {
- protected TextListboxWidget m_List;
- protected ref DDMIconRack m_Icons;
- protected TextWidget m_BuyLabel;
- protected TextWidget m_SellLabel;
- protected ref DDMRow m_MetricRow;
- protected string m_MetricConfig;
- protected float m_ConfigWeight;
- protected int m_ConfigAmmo;
- protected int m_ConfigSlots;
- protected int m_ConfigCargo;
- protected float m_ConfigQuantity;
- protected bool m_ConfigLiquid;
- protected string m_ConfigCaliber;
- protected int m_NextMetricRefresh;
- protected bool m_CanBuyFocus;
- protected bool m_BuyHighlighted;
- protected ref array<string> m_Cart = new array<string>();
- protected TextWidget m_CartSummary;
- protected TextWidget m_InventoryValue;
- protected ButtonWidget m_SellBulk;
- protected ButtonWidget m_Sort;
- protected ButtonWidget m_Favorite;
- protected static const string FAVORITES_FILE = "$profile:DDM_Market_Favorites.json";
- protected ref DDMFavorites m_Favorites = new DDMFavorites();
- protected TextWidget m_History;
- protected Widget m_SelectLoot;
- protected bool m_FavoritesOnly;
- protected bool m_InventoryOnly;
- protected int m_Tab = 1;
- protected int m_SelectedIndex = -1;
- protected string m_Category;
- protected int m_CategoryPage;
- protected ref array<Widget> m_Cards = new array<Widget>();
- protected ref array<Widget> m_Categories = new array<Widget>();
- protected ref array<Widget> m_Tabs = new array<Widget>();
- protected ButtonWidget m_InventoryView;
- protected int m_SortMode;
- protected ref array<string> m_Loot = new array<string>();
- protected ref map<string, ref DDMRow> m_CartRows = new map<string, ref DDMRow>();
- protected bool m_CheckoutPending;
- protected ButtonWidget m_CartAdd;
- protected ButtonWidget m_CartClear;
- protected ButtonWidget m_CartCheckout;
- protected EditBoxWidget m_Search;
- protected TextWidget m_Balance;
- protected TextWidget m_Status;
- protected TextWidget m_Detail;
- protected ButtonWidget m_Buy;
- protected ButtonWidget m_Sell;
- protected ref array<int> m_Visible = new array<int>();
- protected ref DDMSnapshot m_Snapshot;
- protected int m_Revision;
- protected int m_LastRequest;
- protected bool m_Waiting;
- protected string m_Filter;
- protected string m_SentFilter;
- protected int m_Page;
- protected int m_FilterChanged;
- protected TextWidget m_PageLabel;
- protected TextWidget m_Title;
- protected ItemPreviewWidget m_Preview;
- protected EntityAI m_PreviewEntity;
- protected string m_PreviewClass;
- protected string m_SelectedClass;
- override Widget Init() {
-  layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/market.layout");
-  if (!layoutRoot) { Print("[DDM UI] Failed to load Market layout"); return null; }
-  m_CartSummary = TextWidget.Cast(layoutRoot.FindAnyWidget("CartSummary"));
-  m_InventoryValue = TextWidget.Cast(layoutRoot.FindAnyWidget("InventoryValue"));
-  m_SellBulk = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellBulk"));
-  m_Sort = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sort"));
-  m_Favorite = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Favorite"));
-  m_History = TextWidget.Cast(layoutRoot.FindAnyWidget("History"));
-  m_SelectLoot = layoutRoot.FindAnyWidget("SelectLoot");
-  m_InventoryView = ButtonWidget.Cast(layoutRoot.FindAnyWidget("InventoryView"));
-  if (FileExist(FAVORITES_FILE)) {
-   string loadError;
-   if (!JsonFileLoader<DDMFavorites>.LoadFile(FAVORITES_FILE, m_Favorites, loadError) || !m_Favorites || !m_Favorites.Classes || m_Favorites.Classes.Count() > DDMProtocol.MAX_PRODUCTS) m_Favorites = new DDMFavorites();
-  }
-  m_CartAdd = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartAdd"));
-  m_CartClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartClear"));
-  m_CartCheckout = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartCheckout"));
-  m_Title = TextWidget.Cast(layoutRoot.FindAnyWidget("Title"));
-  m_Preview = ItemPreviewWidget.Cast(layoutRoot.FindAnyWidget("Preview"));
-  m_PageLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("PageLabel"));
-  m_List = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Catalog"));
-  m_Search = EditBoxWidget.Cast(layoutRoot.FindAnyWidget("Search"));
-  m_Balance = TextWidget.Cast(layoutRoot.FindAnyWidget("Balance"));
-  m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
-  m_Detail = TextWidget.Cast(layoutRoot.FindAnyWidget("Detail"));
-  m_Buy = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Buy"));
-  m_Sell = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sell"));
-  m_BuyLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("BuyLabel"));
-  m_SellLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SellLabel"));
-  if (m_Preview) m_Preview.Show(false);
-  m_Icons = new DDMIconRack(layoutRoot);
-  m_Icons.Tip(m_Search, "Search items, classes or categories");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Toggle owned items filter");
-  m_Icons.Tip(m_Sort, "Sort by price, demand or proceeds per slot");
-  m_Icons.Tip(m_Favorite, "Add or remove favorite");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("FavoritesView"), "Favorites");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("Refresh"), "Refresh market");
-  m_Icons.Tip(m_SelectLoot, "Select loot for sale");
-  m_Icons.Tip(m_SellBulk, "Sell selected loot");
-  m_Icons.Tip(m_CartAdd, "Add to basket");
-  m_Icons.Tip(m_CartClear, "Empty basket");
-  m_Icons.Tip(m_CartCheckout, "Buy basket contents");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
-  m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close market");
-  m_Icons.Tip(m_Buy, "Buy one item");
-  m_Icons.Tip(m_Sell, "Sell matching item from hands");
-  m_Tabs.Insert(layoutRoot.FindAnyWidget("OverviewTab"));
-  m_Tabs.Insert(layoutRoot.FindAnyWidget("MarketTab"));
-  m_Tabs.Insert(layoutRoot.FindAnyWidget("InventoryView"));
-  m_Tabs.Insert(layoutRoot.FindAnyWidget("OrdersTab"));
-  m_Tabs.Insert(layoutRoot.FindAnyWidget("FavoritesView"));
-  for (int i = 0; i < DDMProtocol.MAX_ROWS; i++) m_Cards.Insert(layoutRoot.FindAnyWidget("Card" + i.ToString()));
-  for (int c = 0; c < 8; c++) m_Categories.Insert(layoutRoot.FindAnyWidget("Category" + c.ToString()));
-  Rebuild();
-  return layoutRoot;
- }
- override void OnShow() {
-  super.OnShow();
-  if (!m_List || !m_Status) return;
-  layoutRoot.Show(true);
-  Print("[DDM UI] Market opened");
-  PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
-  if (p) m_Revision = p.DDMClientRevision;
-  Send(DDMProtocol.REFRESH, "");
- }
- override void OnHide() {
-  Print("[DDM UI] Market closed");
-  ClearPreview();
-  if (m_Cart) m_Cart.Clear();
-  if (m_CartRows) m_CartRows.Clear();
-  if (m_Loot) m_Loot.Clear();
-  super.OnHide();
- }
- void ~DDMMenu() { ClearPreview(); }
- protected void ClearPreview() {
-  if (m_Preview) { if (m_PreviewEntity) m_Preview.SetItem(null); m_Preview.Show(false); }
-  if (m_PreviewEntity && GetGame()) GetGame().ObjectDelete(m_PreviewEntity);
-  m_PreviewEntity = null; m_PreviewClass = "";
- }
- protected void ShowPreview(DDMRow row) {
-  ClearPreview();
-  if (!row || !m_Preview || !GetGame().IsClient()) return;
-  m_PreviewClass = row.ClassName;
-  if (!GetGame().IsKindOf(row.ClassName, "Inventory_Base") && !GetGame().IsKindOf(row.ClassName, "Weapon_Base")) return;
-  Object previewObject = GetGame().CreateObjectEx(row.ClassName, "0 0 0", ECE_LOCAL | ECE_CREATEPHYSICS | ECE_TRACE);
-  m_PreviewEntity = EntityAI.Cast(previewObject);
-  if (!m_PreviewEntity) { if (previewObject) GetGame().ObjectDelete(previewObject); return; }
-  dBodyDestroy(m_PreviewEntity);
-  m_PreviewEntity.DisableSimulation(true);
-  m_PreviewEntity.SetAllowDamage(false);
-  m_Preview.SetItem(m_PreviewEntity);
-  m_Preview.Show(true);
- }
- protected void Send(int op, string cls, array<string> overrideCart = null) {
-  if (!m_Status || !m_Buy || !m_Sell) return;
-  PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
-  if (!p) return;
-  int now = GetGame().GetTime();
-  if (m_LastRequest != 0 && now - m_LastRequest < 500) return;
-  int token = 0;
-  if (m_Snapshot) token = m_Snapshot.Token;
-  m_LastRequest = now; m_Waiting = true;
-  m_Status.SetText("Waiting for server...");
-  m_Buy.Enable(false); m_Sell.Enable(false);
-  m_SentFilter = m_Filter;
-  if (op == DDMProtocol.CART) { m_CheckoutPending = true; p.DDMRequest(op, token, cls, m_Page, m_Filter, m_Cart, m_SortMode, m_InventoryOnly, m_Category); }
-  else if (op == DDMProtocol.SELL_BULK) p.DDMRequest(op, token, cls, m_Page, m_Filter, overrideCart, m_SortMode, m_InventoryOnly, m_Category);
-  else p.DDMRequest(op, token, cls, m_Page, m_Filter, null, m_SortMode, m_InventoryOnly, m_Category);
- }
- override void Update(float timeslice) {
-  super.Update(timeslice);
-  if (!m_List || !m_Search || !m_Status) return;
-  PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
-  if (!p || !p.IsAlive() || p.IsUnconscious()) { Close(); return; }
-  if (GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
-  if (p.DDMClientRevision != m_Revision) {
-   m_Revision = p.DDMClientRevision; m_Snapshot = p.DDMClientSnapshot; m_Waiting = false;
-   if (m_Snapshot) {
-    if (m_CheckoutPending && m_Snapshot.CartDelivered > 0) {
-     for (int delivered = 0; delivered < m_Snapshot.CartDelivered && m_Cart.Count() > 0; delivered++) m_Cart.RemoveOrdered(0);
-    }
-    m_CheckoutPending = false;
-    foreach (DDMRow freshRow: m_Snapshot.Rows) {
-     if (CartCount(freshRow.ClassName) > 0) m_CartRows.Set(freshRow.ClassName, freshRow);
-    }
-    m_Page = m_Snapshot.Page;
-    m_InventoryValue.SetText("Inventory value   " + m_Snapshot.InventoryValue.ToString() + " CR");
-    if (!m_Snapshot.Favorites && m_Tab == 4) { m_Tab = 1; m_FavoritesOnly = false; }
-    if (!m_Snapshot.SmartInventory && m_Tab == 2) { m_Tab = 1; m_InventoryOnly = false; }
-    m_Status.SetText(m_Snapshot.Status);
-    if (m_Title) m_Title.SetText("DDM Market  /  " + m_Snapshot.Trader);
-    if (m_Snapshot.Token > 0) m_Balance.SetText(m_Snapshot.Balance.ToString() + " CR");
-    else m_Balance.SetText("-- CR");
-   }
-   Rebuild();
-  }
-  if (m_Waiting && GetGame().GetTime() - m_LastRequest > 5000) {
-   m_Waiting = false; m_Snapshot = null; Rebuild(); m_Balance.SetText("-- CR"); if (m_PageLabel) m_PageLabel.SetText("NO DATA"); m_Status.SetText("No reply. Press Refresh.");
-  }
-  string filter = m_Search.GetText();
-  layoutRoot.FindAnyWidget("SearchHint").Show(filter == "");
-  filter.ToLower();
-  if (filter.Length() > 64) filter = filter.Substring(0, 64);
-  if (filter != m_Filter) { m_Filter = filter; m_FilterChanged = GetGame().GetTime(); }
-  if (!m_Waiting && m_Filter != m_SentFilter && GetGame().GetTime() - m_FilterChanged >= 550) { m_Page = 0; Send(DDMProtocol.REFRESH, ""); }
-  Detail();
-  UpdateCart();
-  layoutRoot.FindAnyWidget("Prev").Enable(!m_Waiting && m_Snapshot && m_Page > 0);
-  layoutRoot.FindAnyWidget("Next").Enable(!m_Waiting && m_Snapshot && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total);
-  if (m_Icons && m_BuyLabel) {
-   bool hovered = m_Icons.Hover(m_Buy) && m_CanBuyFocus;
-   if (hovered != m_BuyHighlighted) {
-    m_BuyHighlighted = hovered;
-    if (hovered) m_BuyLabel.SetColor(ARGB(255,110,219,151));
-    else m_BuyLabel.SetColor(ARGB(255,255,255,255));
-   }
-  }
+	protected TextListboxWidget m_List;
+	protected ref DDMIconRack m_Icons;
+	protected TextWidget m_BuyLabel;
+	protected TextWidget m_SellLabel;
+	protected ref DDMRow m_MetricRow;
+	protected string m_MetricConfig;
+	protected float m_ConfigWeight;
+	protected int m_ConfigAmmo;
+	protected int m_ConfigSlots;
+	protected int m_ConfigCargo;
+	protected float m_ConfigQuantity;
+	protected bool m_ConfigLiquid;
+	protected string m_ConfigCaliber;
+	protected int m_NextMetricRefresh;
+	protected bool m_CanBuyFocus;
+	protected bool m_BuyHighlighted;
+	protected ref array<string> m_Cart = new array<string>();
+	protected TextWidget m_CartSummary;
+	protected TextWidget m_InventoryValue;
+	protected ButtonWidget m_SellBulk;
+	protected ButtonWidget m_Sort;
+	protected ButtonWidget m_Favorite;
+	protected static const string FAVORITES_FILE = "$profile:DDM_Market_Favorites.json";
+	protected ref DDMFavorites m_Favorites = new DDMFavorites();
+	protected TextWidget m_History;
+	protected Widget m_SelectLoot;
+	protected bool m_FavoritesOnly;
+	protected bool m_InventoryOnly;
+	protected int m_Tab = 1;
+	protected int m_SelectedIndex = -1;
+	protected string m_Category;
+	protected int m_CategoryPage;
+	protected ref array<Widget> m_Cards = new array<Widget>();
+	protected ref array<Widget> m_Categories = new array<Widget>();
+	protected ref array<Widget> m_Tabs = new array<Widget>();
+	protected ButtonWidget m_InventoryView;
+	protected int m_SortMode;
+	protected ref array<string> m_Loot = new array<string>();
+	protected ref map<string, ref DDMRow> m_CartRows = new map<string, ref DDMRow>();
+	protected bool m_CheckoutPending;
+	protected ButtonWidget m_CartAdd;
+	protected ButtonWidget m_CartClear;
+	protected ButtonWidget m_CartCheckout;
+	protected EditBoxWidget m_Search;
+	protected TextWidget m_Balance;
+	protected TextWidget m_Status;
+	protected TextWidget m_Detail;
+	protected ButtonWidget m_Buy;
+	protected ButtonWidget m_Sell;
+	protected ButtonWidget m_AttachmentsToggle;
+	protected ButtonWidget m_TryOn;
+	protected Widget m_AttachmentSlotsPanel;
+	protected ref array<int> m_Visible = new array<int>();
+	protected ref DDMSnapshot m_Snapshot;
+	protected int m_Revision;
+	protected int m_LastRequest;
+	protected bool m_Waiting;
+	protected string m_Filter;
+	protected string m_SentFilter;
+	protected int m_Page;
+	protected int m_FilterChanged;
+	protected TextWidget m_PageLabel;
+	protected TextWidget m_Title;
+	protected ItemPreviewWidget m_Preview;
+	protected EntityAI m_PreviewEntity;
+	protected string m_PreviewClass;
+	protected string m_SelectedClass;
+	protected EntityAI m_TryOnEntity;
+	protected string m_TryOnClass;
+	protected bool m_TryOnMode = false;
+	protected ref map<string, ref array<string>> m_WeaponAttachments = new map<string, ref array<string>>();
+	protected ref map<string, string> m_SelectedAttachments = new map<string, string>();
+	protected ref array<Widget> m_AttachmentSlotWidgets = new array<Widget>();
 
- }
- protected int CartCount(string cls) {
-  int n = 0; foreach (string entry: m_Cart) { if (entry == cls) n++; } return n;
- }
- protected int CartTotal() {
-  if (!m_Snapshot) return 0;
-  int total = 0;
-  foreach (string cartClass, DDMRow row: m_CartRows) {
-   int count = CartCount(cartClass);
-   for (int i = 0; i < count; i++) {
-    if (row.StableBuy) total += row.Buy;
-    else total += Math.Clamp(DDMPrice.At(row.BaseBuy, Math.Max(0, row.Stock - i), row.Capacity), row.BuyFloor, row.BuyCeiling);
-   }
-  }
-  return total;
- }
- protected void UpdateCart() {
-  if (!m_CartSummary || !m_CartAdd || !m_CartClear || !m_CartCheckout) return;
-  bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy;
-  DDMRow row = Selected();
-  int total = CartTotal();
-  m_CartSummary.SetText(string.Format("Basket   %1/%2 items   |   %3 CR", m_Cart.Count(), DDMProtocol.MAX_CART, total));
-  string entries = "";
-  foreach (string basketClass, DDMRow item: m_CartRows) {
-   int n = CartCount(basketClass);
-   if (n > 0 && entries.Length() < 60) {
-    if (entries != "") entries += ", ";
-    entries += item.Label + " x" + n.ToString();
-   }
-  }
-  if (entries == "") entries = "Basket is empty";
-  m_Icons.Tip(m_CartSummary, entries);
-  if (m_SellBulk) m_SellBulk.Enable(CanSellBulk());
-  m_CartAdd.Enable(active && row && row.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
-  m_CartClear.Enable(!m_Waiting && m_Cart.Count() > 0);
-  m_CartCheckout.Enable(active && m_Cart.Count() > 0 && total <= m_Snapshot.Balance);
- }
- protected DDMRow Selected() {
-  if (m_Tab == 0 || m_Tab == 3 || !m_Snapshot || m_SelectedIndex < 0 || m_SelectedIndex >= m_Visible.Count()) return null;
-  return m_Snapshot.Rows[m_Visible[m_SelectedIndex]];
- }
- protected void Mark(Widget button, bool selected) {
-  Widget marker = button.FindAnyWidget(button.GetName() + "Active");
-  if (marker) marker.Show(selected);
- }
- protected void PaintCards() {
-  for (int i = 0; i < m_Cards.Count(); i++) Mark(m_Cards[i], i == m_SelectedIndex);
- }
- protected void PaintCategories() {
-  Mark(m_Categories[0], m_Category == "");
-  int count = 0;
-  if (m_Snapshot) count = m_Snapshot.Categories.Count();
-  int perPage = m_Categories.Count() - 1;
-  m_CategoryPage = Math.Min(m_CategoryPage, Math.Max(0, count - 1) / perPage);
-  for (int i = 1; i <= perPage; i++) {
-   int index = m_CategoryPage * perPage + i - 1;
-   Widget category = m_Categories[i];
-   category.Show(index < count);
-   if (index >= count) continue;
-   string label = m_Snapshot.Categories[index];
-   TextWidget.Cast(category.FindAnyWidget("CategoryText" + i.ToString())).SetText(label);
-   Mark(category, m_Category == label);
-  }
-  Widget previous = layoutRoot.FindAnyWidget("CategoryPrev");
-  Widget next = layoutRoot.FindAnyWidget("CategoryNext");
-  if (previous && next) {
-   previous.Show(count > perPage);
-   next.Show(count > perPage);
-   previous.Enable(m_CategoryPage > 0);
-   next.Enable((m_CategoryPage + 1) * perPage < count);
-  }
- }
- protected void Rebuild() {
-  if (!m_List) return;
-  bool trade = m_Tab != 0 && m_Tab != 3;
-  layoutRoot.FindAnyWidget("TradePanel").Show(trade);
-  layoutRoot.FindAnyWidget("BulletinPanel").Show(!trade);
-  layoutRoot.FindAnyWidget("BasketPanel").Show(trade && m_Tab != 2);
-  layoutRoot.FindAnyWidget("InventoryPanel").Show(m_Tab == 2 && m_Snapshot && m_Snapshot.SmartInventory);
-  layoutRoot.FindAnyWidget("MarketFilter").Show(m_Tab == 1 && m_Snapshot && m_Snapshot.SmartInventory);
-  Mark(layoutRoot.FindAnyWidget("MarketFilter"), m_InventoryOnly && m_Tab == 1);
-  m_Favorite.Show(m_Snapshot && m_Snapshot.Favorites);
-  for (int tab = 0; tab < m_Tabs.Count(); tab++) Mark(m_Tabs[tab], tab == m_Tab);
-  m_Tabs[2].Show(m_Snapshot && m_Snapshot.SmartInventory);
-  m_Tabs[4].Show(m_Snapshot && m_Snapshot.Favorites);
-  TextWidget heading = TextWidget.Cast(layoutRoot.FindAnyWidget("BulletinTitle"));
-  if (m_Tab == 3) heading.SetText("Community orders");
-  else heading.SetText("Market overview");
+	protected bool m_DirtyTabs;
+	protected bool m_DirtyCards;
+	protected bool m_DirtyCategories;
+	protected bool m_DirtyCart;
+	protected bool m_DirtyMetrics;
+	protected bool m_DirtyPreview;
+	protected bool m_DirtyDetail;
+	protected bool m_DirtyEmpty;
+	protected bool m_DirtyPageLabel;
 
-  m_List.ClearItems();
-  m_Visible.Clear();
-  m_SelectedIndex = -1;
-  if (!trade) {
-   ClearPreview();
-   if (!m_Snapshot) return;
-   if (m_Tab == 0) {
-    foreach (string line: m_Snapshot.Bulletin) m_List.AddItem(line, null, 0);
-    if (m_Snapshot.Bulletin.Count() == 0) m_List.AddItem("Market bulletin has no entries.", null, 0);
-   }
-   foreach (DDMOrderView order: m_Snapshot.Orders) {
-    m_List.AddItem(string.Format("%1  |  %2/%3  |  %4 players  |  %5 min", order.Label, order.Progress, order.Target, order.Participants, order.MinutesLeft), null, 0);
-    m_List.AddItem(string.Format("Your contribution: %1  |  Potential bonus: %2 CR  |  Pool: %3 CR", order.Personal, order.Personal * order.Reward, order.Target * order.Reward), null, 0);
-   }
-   if (m_Tab == 3 && m_Snapshot.Orders.Count() == 0) m_List.AddItem("No active orders at this trader.", null, 0);
-   return;
-  }
+	protected ref map<string, ref EntityAI> m_PreviewCache = new map<string, ref EntityAI>();
+	protected ref array<string> m_PreviewCacheOrder = new array<string>();
+	protected const int MAX_PREVIEW_CACHE = 5;
+	protected bool m_PreviewLoaded;
+	protected ref array<string> m_PreviewAttachments = new array<string>();
+	protected ref map<string, ref array<string>> m_WeaponAttachmentSlots = new map<string, ref array<string>>();
+	protected ref map<string, string> m_AttachmentSlotMap = new map<string, string>();
+	protected bool m_ShowAttachments = true;
+	protected ref array<ref DDMRow> m_FullCatalog = new array<ref DDMRow>();
+	protected ref array<ref DDMRow> m_LocalFilteredRows = new array<ref DDMRow>();
+	protected bool m_LocalFilterActive = false;
+	protected int m_LastFullCatalogRev = 0;
 
-  PaintCategories();
-  if (m_Snapshot) {
-   for (int i = 0; i < m_Snapshot.Rows.Count(); i++) {
-    DDMRow row = m_Snapshot.Rows[i];
-    if (m_FavoritesOnly && m_Favorites.Classes.Find(row.ClassName) == -1) continue;
-    if (m_SelectedIndex == -1 || row.ClassName == m_SelectedClass) m_SelectedIndex = m_Visible.Count();
-    m_Visible.Insert(i);
-   }
-  }
-  for (int k = 0; k < m_Cards.Count(); k++) {
-   Widget card = m_Cards[k];
-   card.Show(k < m_Visible.Count());
-   if (k >= m_Visible.Count()) continue;
-   DDMRow product = m_Snapshot.Rows[m_Visible[k]];
-   string price = "Unavailable";
-   if ((m_Tab == 2 || !product.CanBuy) && product.CanSell) price = product.Sell.ToString() + " CR";
-   else if (product.CanBuy) price = product.Buy.ToString() + " CR";
-   if (m_Tab == 2) price += "   |   " + product.Owned.ToString() + " owned";
-   if (m_Loot.Find(product.ClassName) != -1) price += "   |   selected";
-   TextWidget.Cast(card.FindAnyWidget("CardTitle" + k.ToString())).SetText(product.Label);
-   TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString())).SetText(price);
-   ImageWidget glyph = ImageWidget.Cast(card.FindAnyWidget("CardGlyph" + k.ToString()));
-   string icon = "preview";
-   if (GetGame().ConfigIsExisting("CfgMagazines " + product.ClassName)) icon = "ammo";
-   else if (m_Favorites.Classes.Find(product.ClassName) != -1) icon = "heart";
-   glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
-   glyph.SetImage(0);
-   m_Icons.Tip(card, product.Label);
-  }
-  PaintCards();
-  Widget empty = layoutRoot.FindAnyWidget("EmptyCatalog");
-  empty.Show(m_Visible.Count() == 0);
-  string emptyText = "No matching items";
-  if (!m_Snapshot) emptyText = "Loading catalog...";
-  else if (m_Snapshot.Token == 0) emptyText = "Outside the market area";
-  else if (m_Tab == 4) emptyText = "No favorites on this page";
-  TextWidget.Cast(empty).SetText(emptyText);
-  int pages = 1;
-  if (m_Snapshot && m_Snapshot.Total > 0) pages = (m_Snapshot.Total - 1) / DDMProtocol.MAX_ROWS + 1;
-  m_PageLabel.SetText(string.Format("%1 / %2", m_Page + 1, pages));
- }
- protected void ReadMetricConfig(DDMRow row) {
-  if (m_MetricConfig == row.ClassName) return;
-  m_MetricConfig = row.ClassName;
-  string path = "CfgVehicles " + row.ClassName;
-  string magazinePath = "CfgMagazines " + row.ClassName;
-  if (GetGame().ConfigIsExisting(magazinePath)) path = magazinePath;
-  m_ConfigWeight = GetGame().ConfigGetFloat(path + " weight");
-  m_ConfigAmmo = 0;
-  if (path == magazinePath) m_ConfigAmmo = GetGame().ConfigGetInt(path + " count");
-  m_ConfigLiquid = GetGame().ConfigGetInt(path + " liquidContainerType") > 0;
-  m_ConfigQuantity = GetGame().ConfigGetFloat(path + " varQuantityMax");
-  m_ConfigCaliber = DDMIconRack.ReadCaliber(path);
-  m_ConfigSlots = 0;
-  m_ConfigCargo = 0;
-  array<int> dimensions = new array<int>();
-  GetGame().ConfigGetIntArray(path + " itemSize", dimensions);
-  if (dimensions.Count() == 2 && dimensions[0] > 0 && dimensions[1] > 0) m_ConfigSlots = dimensions[0] * dimensions[1];
-  dimensions.Clear();
-  GetGame().ConfigGetIntArray(path + " itemsCargoSize", dimensions);
-  if (dimensions.Count() == 2 && dimensions[0] > 0 && dimensions[1] > 0) m_ConfigCargo = dimensions[0] * dimensions[1];
- }
+	override Widget Init() {
+		layoutRoot = GetGame().GetWorkspace().CreateWidgets("DDM_Market/gui/market.layout");
+		if (!layoutRoot) { Print("[DDM UI] Failed to load Market layout"); return null; }
+		m_CartSummary = TextWidget.Cast(layoutRoot.FindAnyWidget("CartSummary"));
+		m_InventoryValue = TextWidget.Cast(layoutRoot.FindAnyWidget("InventoryValue"));
+		m_SellBulk = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellBulk"));
+		m_Sort = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sort"));
+		m_Favorite = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Favorite"));
+		m_History = TextWidget.Cast(layoutRoot.FindAnyWidget("History"));
+		m_SelectLoot = layoutRoot.FindAnyWidget("SelectLoot");
+		m_InventoryView = ButtonWidget.Cast(layoutRoot.FindAnyWidget("InventoryView"));
+		if (FileExist(FAVORITES_FILE)) {
+			string loadError;
+			if (!JsonFileLoader<DDMFavorites>.LoadFile(FAVORITES_FILE, m_Favorites, loadError) || !m_Favorites || !m_Favorites.Classes || m_Favorites.Classes.Count() > DDMProtocol.MAX_PRODUCTS) m_Favorites = new DDMFavorites();
+		}
+		m_CartAdd = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartAdd"));
+		m_CartClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartClear"));
+		m_CartCheckout = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartCheckout"));
+		m_Title = TextWidget.Cast(layoutRoot.FindAnyWidget("Title"));
+		m_Preview = ItemPreviewWidget.Cast(layoutRoot.FindAnyWidget("Preview"));
+		m_PageLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("PageLabel"));
+		m_List = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Catalog"));
+		m_Search = EditBoxWidget.Cast(layoutRoot.FindAnyWidget("Search"));
+		m_Balance = TextWidget.Cast(layoutRoot.FindAnyWidget("Balance"));
+		m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
+		m_Detail = TextWidget.Cast(layoutRoot.FindAnyWidget("Detail"));
+		m_Buy = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Buy"));
+		m_Sell = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sell"));
+		m_AttachmentsToggle = ButtonWidget.Cast(layoutRoot.FindAnyWidget("AttachmentsToggle"));
+		m_TryOn = ButtonWidget.Cast(layoutRoot.FindAnyWidget("TryOn"));
+		m_BuyLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("BuyLabel"));
+		m_SellLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SellLabel"));
+		m_AttachmentSlotsPanel = layoutRoot.FindAnyWidget("AttachmentSlotsPanel");
+		for (int slot = 0; slot < 6; slot++) {
+			Widget slotWidget = layoutRoot.FindAnyWidget("AttachSlot" + slot.ToString());
+			if (slotWidget) m_AttachmentSlotWidgets.Insert(slotWidget);
+			ButtonWidget toggle = ButtonWidget.Cast(layoutRoot.FindAnyWidget("AttachSlot" + slot.ToString() + "Toggle"));
+			if (toggle) m_Icons.Tip(toggle, "Select attachment for this slot");
+		}
+		if (m_Preview) m_Preview.Show(false);
+		m_Icons = new DDMIconRack(layoutRoot);
+		m_Icons.Tip(m_Search, "Search items, classes or categories");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Toggle owned items filter");
+		m_Icons.Tip(m_Sort, "Sort by price, demand or proceeds per slot");
+		m_Icons.Tip(m_Favorite, "Add or remove favorite");
+		m_Icons.Tip(m_AttachmentsToggle, "Toggle weapon attachments preview");
+		m_Icons.Tip(m_TryOn, "Try on clothing/armor");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("FavoritesView"), "Favorites");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Refresh"), "Refresh market");
+		m_Icons.Tip(m_SelectLoot, "Select loot for sale");
+		m_Icons.Tip(m_SellBulk, "Sell selected loot");
+		m_Icons.Tip(m_CartAdd, "Add to basket");
+		m_Icons.Tip(m_CartClear, "Empty basket");
+		m_Icons.Tip(m_CartCheckout, "Buy basket contents");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close market");
+		m_Icons.Tip(m_Buy, "Buy one item");
+		m_Icons.Tip(m_Sell, "Sell matching item from hands");
+		m_Tabs.Insert(layoutRoot.FindAnyWidget("OverviewTab"));
+		m_Tabs.Insert(layoutRoot.FindAnyWidget("MarketTab"));
+		m_Tabs.Insert(layoutRoot.FindAnyWidget("InventoryView"));
+		m_Tabs.Insert(layoutRoot.FindAnyWidget("OrdersTab"));
+		m_Tabs.Insert(layoutRoot.FindAnyWidget("FavoritesView"));
+		for (int i = 0; i < DDMProtocol.MAX_ROWS; i++) m_Cards.Insert(layoutRoot.FindAnyWidget("Card" + i.ToString()));
+		for (int c = 0; c < 8; c++) m_Categories.Insert(layoutRoot.FindAnyWidget("Category" + c.ToString()));
+		MarkAllDirty();
+		return layoutRoot;
+	}
+	override void OnShow() {
+		super.OnShow();
+		if (!m_List || !m_Status) return;
+		layoutRoot.Show(true);
+		Print("[DDM UI] Market opened");
+		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
+		if (p) m_Revision = p.DDMClientRevision;
+		Send(DDMProtocol.REFRESH, "");
+	}
+	override void OnHide() {
+		Print("[DDM UI] Market closed");
+		ClearAllPreviews();
+		if (m_Cart) m_Cart.Clear();
+		if (m_CartRows) m_CartRows.Clear();
+		if (m_Loot) m_Loot.Clear();
+		super.OnHide();
+	}
+	void ~DDMMenu() { ClearAllPreviews(); }
+	protected void ClearPreview() {
+		if (m_Preview) { if (m_PreviewEntity) m_Preview.SetItem(null); m_Preview.Show(false); }
+		if (m_PreviewEntity && GetGame()) GetGame().ObjectDelete(m_PreviewEntity);
+		m_PreviewEntity = null; m_PreviewClass = "";
+		m_PreviewLoaded = false;
+	}
+	protected void ClearAllPreviews() {
+		ClearPreview();
+		if (m_TryOnEntity && GetGame()) GetGame().ObjectDelete(m_TryOnEntity);
+		m_TryOnEntity = null;
+		m_TryOnClass = "";
+		m_TryOnMode = false;
+		foreach (string cls, EntityAI ent: m_PreviewCache) {
+			if (ent && GetGame()) GetGame().ObjectDelete(ent);
+		}
+		m_PreviewCache.Clear();
+		m_PreviewCacheOrder.Clear();
+		m_WeaponAttachmentSlots.Clear();
+		m_AttachmentSlotMap.Clear();
+	}
+	protected void ShowPreview(string className) {
+		if (!m_Preview || !GetGame().IsClient()) return;
+		if (m_PreviewCache.Contains(className)) {
+			m_PreviewEntity = m_PreviewCache.Get(className);
+			m_PreviewCacheOrder.RemoveItem(className);
+			m_PreviewCacheOrder.Insert(className);
+		} else {
+			if (!GetGame().IsKindOf(className, "Inventory_Base") && !GetGame().IsKindOf(className, "Weapon_Base")) return;
+			Object previewObject = GetGame().CreateObjectEx(className, "0 0 0", ECE_LOCAL | ECE_CREATEPHYSICS | ECE_TRACE);
+			EntityAI entity = EntityAI.Cast(previewObject);
+			if (!entity) { if (previewObject) GetGame().ObjectDelete(previewObject); return; }
+			dBodyDestroy(entity);
+			entity.DisableSimulation(true);
+			entity.SetAllowDamage(false);
+			if (m_PreviewCacheOrder.Count() >= MAX_PREVIEW_CACHE) {
+				string oldest = m_PreviewCacheOrder.Get(0);
+				EntityAI oldEnt = m_PreviewCache.Get(oldest);
+				if (oldEnt && GetGame()) GetGame().ObjectDelete(oldEnt);
+				m_PreviewCache.Remove(oldest);
+				m_PreviewCacheOrder.RemoveOrdered(0);
+			}
+			m_PreviewCache.Set(className, entity);
+			m_PreviewCacheOrder.Insert(className);
+			m_PreviewEntity = entity;
+		}
+		m_PreviewAttachments.Clear();
+		if (m_ShowAttachments && GetGame().IsKindOf(className, "Weapon_Base")) {
+			AttachCompatibleAttachments(m_PreviewEntity, className);
+		}
+		m_Preview.SetItem(m_PreviewEntity);
+		m_Preview.Show(true);
+		m_PreviewClass = className;
+		m_PreviewLoaded = true;
+	}
 
- protected void RenderMetrics(DDMRow row, ItemBase held) {
-  if (!m_Icons) return;
-  int now = GetGame().GetTime();
-  if (m_MetricRow == row && now < m_NextMetricRefresh) return;
-  m_MetricRow = row;
-  m_NextMetricRefresh = now + 400;
-  m_Icons.Begin();
-  if (!row) { m_Icons.End(); return; }
-  ReadMetricConfig(row);
-  if (row.CanSell) m_Icons.Number("coins", row.Sell.ToString() + " CR", "Proceeds from one eligible sale");
-  else if (row.CanBuy) m_Icons.Number("coins", row.Buy.ToString() + " CR", "Current purchase price");
-  m_Icons.Number("stock", string.Format("%1/%2", row.Stock, row.Capacity), "Market stock / capacity");
-  if (m_ConfigSlots > 0) {
-   m_Icons.Number("grid", m_ConfigSlots.ToString(), "Inventory cells occupied");
-   if (row.CanSell) m_Icons.Number("yield", DDMIconRack.NumberText(row.Sell / (1.0 * m_ConfigSlots)), "Credits per inventory cell");
-  }
-  if (m_Snapshot.ShowDemand) m_Icons.Number("demand", row.Demand.ToString() + "/100", "Current demand score");
-  int samples = row.History.Count();
-  if (samples >= 2 && row.History[samples - 2] > 0) {
-   int previous = row.History[samples - 2];
-   float movement = 100.0 * (row.History[samples - 1] - previous) / previous;
-   if (movement > 0) m_Icons.Number("up", "+" + DDMIconRack.NumberText(movement) + "%", "Purchase price rose since the previous sample");
-   else if (movement < 0) m_Icons.Number("down", DDMIconRack.NumberText(movement) + "%", "Purchase price fell since the previous sample");
-  }
-  if (held && held.GetType() == row.ClassName) {
-   string condition = DDMIconRack.ConditionName(held.GetHealthLevel());
-   if (condition != "") m_Icons.Number("shield", condition, "Condition of the item in your hands");
-   int grams = held.GetWeight();
-   if (grams > 0) m_Icons.Number("weight", DDMIconRack.NumberText(grams / 1000.0) + " kg", "Weight of the item in your hands");
-   Magazine magazine = Magazine.Cast(held);
-   if (magazine && magazine.GetAmmoMax() > 0) {
-    m_Icons.Number("ammo", string.Format("%1/%2", magazine.GetAmmoCount(), magazine.GetAmmoMax()), "Rounds in hands / magazine capacity");
-   } else if (held.HasQuantity() && held.GetQuantityMax() > 0) {
-    string quantity = string.Format("%1/%2", DDMIconRack.NumberText(held.GetQuantity()), held.GetQuantityMax());
-    if (m_ConfigLiquid || held.GetLiquidType() > 0) m_Icons.Number("liquid", quantity + " ml", "Liquid in hands / vessel capacity");
-    else m_Icons.Number("stack", quantity, "Quantity in hands / stack limit");
-   }
-   CargoBase cargo = held.GetInventory().GetCargo();
-   if (cargo && cargo.GetWidth() > 0 && cargo.GetHeight() > 0) m_Icons.Number("cargo", (cargo.GetWidth() * cargo.GetHeight()).ToString(), "Cargo cells in the container in your hands");
-  } else {
-   if (m_ConfigWeight > 0) m_Icons.Number("weight", DDMIconRack.NumberText(m_ConfigWeight / 1000.0) + " kg", "Base weight from the game configuration");
-   if (m_ConfigAmmo > 0) m_Icons.Number("ammo", m_ConfigAmmo.ToString(), "Magazine capacity from the game configuration");
-   else if (m_ConfigQuantity > 0) {
-    if (m_ConfigLiquid) m_Icons.Number("liquid", DDMIconRack.NumberText(m_ConfigQuantity) + " ml", "Maximum capacity from the game configuration");
-    else m_Icons.Number("stack", DDMIconRack.NumberText(m_ConfigQuantity), "Maximum quantity from the game configuration");
-   }
-   if (m_ConfigCargo > 0) m_Icons.Number("cargo", m_ConfigCargo.ToString(), "Cargo cells from the game configuration");
-  }
-  if (m_ConfigCaliber != "") m_Icons.Number("caliber", m_ConfigCaliber, "Caliber identifier from the ammunition configuration");
-  m_Icons.End();
- }
+	protected void AttachCompatibleAttachments(EntityAI weapon, string weaponClass) {
+		if (!weapon) return;
+		array<string> slots = new array<string>();
+		GetWeaponAttachmentSlots(weaponClass, slots);
+		foreach (string slotName: slots) {
+			string attachmentClass = FindCompatibleAttachment(weaponClass, slotName);
+			if (attachmentClass != "") {
+				EntityAI attachment = EntityAI.Cast(GetGame().CreateObjectEx(attachmentClass, "0 0 0", ECE_LOCAL | ECE_CREATEPHYSICS | ECE_TRACE));
+				if (attachment) {
+					dBodyDestroy(attachment);
+					attachment.DisableSimulation(true);
+					attachment.SetAllowDamage(false);
+					if (weapon.GetInventory().CanAddAttachmentEx(attachment, slotName)) {
+						weapon.GetInventory().CreateAttachmentEx(attachment, slotName);
+						m_PreviewAttachments.Insert(attachmentClass);
+					} else {
+						GetGame().ObjectDelete(attachment);
+					}
+				}
+			}
+		}
+	}
 
- protected void Detail() {
-  if (!m_Detail || !m_Buy || !m_Sell) return;
-  DDMRow r = Selected();
-  if (!r) { m_CanBuyFocus = false; RenderMetrics(null, null); if (m_BuyLabel) m_BuyLabel.SetText("Buy"); if (m_SellLabel) m_SellLabel.SetText("Sell"); if (m_History) m_History.SetText(""); if (m_Favorite) m_Favorite.Enable(false); ClearPreview(); m_Detail.SetText("Select an item"); m_Buy.Enable(false); m_Sell.Enable(false); return; }
-  if (m_PreviewClass != r.ClassName) ShowPreview(r);
-  m_SelectedClass = r.ClassName;
-  m_Detail.SetText(r.Label);
-  m_Icons.Tip(m_Detail, r.Label + " / " + r.Category);
-  if (m_History) {
-   string historyText = "";
-   for (int i = Math.Max(0, r.History.Count() - 5); i < r.History.Count(); i++) {
-    if (historyText != "") historyText += " > ";
-    historyText += r.History[i].ToString();
-   }
-   m_History.SetText(historyText);
-  }
-  if (m_Favorite) {
-   m_Favorite.Enable(!m_Waiting && m_Snapshot.Favorites);
-   bool favorite = m_Favorites.Classes.Find(r.ClassName) != -1;
-   Mark(m_Favorite, favorite);
-   if (!favorite) m_Icons.Tip(m_Favorite, "Add favorite");
-   else m_Icons.Tip(m_Favorite, "Remove favorite");
-  }
-  bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0;
-  m_CanBuyFocus = active && m_Snapshot.AllowBuy && r.CanBuy && r.Stock > 0 && m_Snapshot.Balance >= r.Buy;
-  m_Buy.Enable(m_CanBuyFocus);
-  if (m_BuyLabel) m_BuyLabel.SetText("Buy  " + r.Buy.ToString() + " CR");
-  if (m_SellLabel) m_SellLabel.SetText("Sell  " + r.Sell.ToString() + " CR");
-  PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
-  ItemBase held = null;
-  if (player) held = ItemBase.Cast(player.GetItemInHands());
-  bool validHands = held && held.GetType() == r.ClassName && held.GetHealthLevel() == GameConstants.STATE_PRISTINE;
-  m_Sell.Enable(active && m_Snapshot.AllowSell && r.CanSell && validHands && r.Stock < r.TradeCapacity);
-  RenderMetrics(r, held);
- }
- override bool OnClick(Widget w, int x, int y, int button) {
-  if (!w) return false;
-  string name = w.GetName();
-  if (name == "Close") { Close(); return true; }
-  int card = m_Cards.Find(w);
-  if (card >= 0 && card < m_Visible.Count()) {
-   m_SelectedIndex = card;
-   m_SelectedClass = Selected().ClassName;
-   PaintCards();
-   Detail();
-   return true;
-  }
-  if (name == "CategoryPrev" || name == "CategoryNext") {
-   if (name == "CategoryPrev") m_CategoryPage--;
-   else m_CategoryPage++;
-   PaintCategories();
-   return true;
-  }
-  if (GetGame().GetTime() - m_LastRequest < 500) return true;
-  int category = m_Categories.Find(w);
-  if (category >= 0 && !m_Waiting && m_Snapshot) {
-   string chosen = "";
-   int categoryIndex = m_CategoryPage * (m_Categories.Count() - 1) + category - 1;
-   if (category > 0 && categoryIndex < m_Snapshot.Categories.Count()) chosen = m_Snapshot.Categories[categoryIndex];
-   if (m_Category != chosen) {
-    m_Category = chosen;
-    m_Page = 0;
-    Send(DDMProtocol.REFRESH, "");
-    PaintCategories();
-   }
-   return true;
-  }
-  if (name == "Prev" && !m_Waiting && m_Snapshot && m_Page > 0) { m_Page--; Send(DDMProtocol.REFRESH, ""); return true; }
-  if (name == "Next" && !m_Waiting && m_Snapshot && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total) { m_Page++; Send(DDMProtocol.REFRESH, ""); return true; }
-  if (name == "MarketFilter" && !m_Waiting && m_Snapshot && m_Snapshot.SmartInventory) {
-   m_InventoryOnly = !m_InventoryOnly;
-   m_Page = 0;
-   m_Icons.Tip(w, "Filter: show owned items");
-   if (m_InventoryOnly) m_Icons.Tip(w, "Filter: show all items");
-   Send(DDMProtocol.REFRESH, "");
-   return true;
-  }
-  if (name == "Refresh" && !m_Waiting) { Send(DDMProtocol.REFRESH, ""); return true; }
-  if (name == "CartClear" && !m_Waiting) { m_Cart.Clear(); m_CartRows.Clear(); return true; }
-  if (name == "Sort" && !m_Waiting) {
-   m_SortMode = (m_SortMode + 1) % 3;
-   if (m_SortMode == 0) m_Icons.Tip(m_Sort, "Sort: price");
-   else if (m_SortMode == 1) m_Icons.Tip(m_Sort, "Sort: demand");
-   else m_Icons.Tip(m_Sort, "Sort: credits per slot");
-   m_Page = 0; Send(DDMProtocol.REFRESH, "");
-   return true;
-  }
-  if (!m_Waiting && m_Snapshot) {
-   int newTab = -1;
-   if (name == "OverviewTab") newTab = 0;
-   if (name == "MarketTab") newTab = 1;
-   if (name == "InventoryView" && m_Snapshot.SmartInventory) newTab = 2;
-   if (name == "OrdersTab") newTab = 3;
-   if (name == "FavoritesView" && m_Snapshot.Favorites) newTab = 4;
-   if (newTab >= 0 && newTab != m_Tab) {
-    m_Tab = newTab;
-    m_Category = "";
-    m_CategoryPage = 0;
-    m_FavoritesOnly = m_Tab == 4;
-    m_InventoryOnly = m_Tab == 2;
-    m_Page = 0;
-    Rebuild();
-    if (m_Tab != 0 && m_Tab != 3) Send(DDMProtocol.REFRESH, "");
-    return true;
-   }
-  }
-  if (name == "Favorite" && !m_Waiting && m_Snapshot && m_Snapshot.Favorites) {
-   DDMRow favoriteRow = Selected();
-   if (!favoriteRow) return true;
-   int existing = m_Favorites.Classes.Find(favoriteRow.ClassName);
-   if (existing != -1) m_Favorites.Classes.RemoveOrdered(existing);
-   else if (m_Favorites.Classes.Count() < DDMProtocol.MAX_PRODUCTS) m_Favorites.Classes.Insert(favoriteRow.ClassName);
-   string saveError;
-   if (!JsonFileLoader<DDMFavorites>.SaveFile(FAVORITES_FILE, m_Favorites, saveError)) m_Status.SetText("Favorites could not be saved to your profile.");
-   Rebuild();
-   return true;
-  }
-  if (name == "SelectLoot" && !m_Waiting && m_Snapshot && m_Snapshot.AllowSell) {
-   DDMRow lootRow = Selected();
-   if (!lootRow) return true;
-   int index = m_Loot.Find(lootRow.ClassName);
-   if (index != -1) { m_Loot.RemoveOrdered(index); Rebuild(); return true; }
-   if (lootRow.Sellable < 1) m_Status.SetText("Select pristine empty loot from cargo.");
-   else if (m_Loot.Count() >= DDMProtocol.MAX_CART) m_Status.SetText("Sale list is full.");
-   else { m_Loot.Insert(lootRow.ClassName); Rebuild(); }
-   return true;
-  }
-  if (name == "SellBulk" && CanSellBulk()) {
-   Send(DDMProtocol.SELL_BULK, "", m_Loot);
-   m_Loot.Clear(); Rebuild(); return true;
-  }
-  DDMRow r = Selected();
-  if (name == "CartCheckout" && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy && m_Cart.Count() > 0 && CartTotal() <= m_Snapshot.Balance) { Send(DDMProtocol.CART, ""); return true; }
-  if (r && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0) {
-   if (name == "CartAdd" && m_Snapshot.AllowBuy && r.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(r.ClassName) < r.Stock) { m_Cart.Insert(r.ClassName); m_CartRows.Set(r.ClassName, r); return true; }
-   if (name == "Buy" && m_Snapshot.AllowBuy && r.CanBuy) { Send(DDMProtocol.BUY, r.ClassName); return true; }
-   if (name == "Sell" && m_Snapshot.AllowSell && r.CanSell) { Send(DDMProtocol.SELL, r.ClassName); return true; }
-  }
-  return super.OnClick(w, x, y, button);
- }
- protected bool CanSellBulk() {
-  return !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowSell && m_Loot.Count() > 0;
- }
+	protected void GetWeaponAttachmentSlots(string weaponClass, out array<string> slots) {
+		if (m_WeaponAttachmentSlots.Contains(weaponClass)) {
+			slots = m_WeaponAttachmentSlots.Get(weaponClass);
+			return;
+		}
+		slots = new array<string>();
+		string path = "CfgWeapons " + weaponClass;
+		if (GetGame().ConfigIsExisting(path + " attachments")) {
+			int count = GetGame().ConfigGetChildrenCount(path + " attachments");
+			for (int i = 0; i < count; i++) {
+				string childName;
+				GetGame().ConfigGetChildName(path + " attachments", i, childName);
+				slots.Insert(childName);
+			}
+		} else {
+			array<string> defaultSlots = {"weaponButtstock", "weaponHandguard", "weaponMuzzle", "weaponOptics", "weaponFlashlight", "weaponWrap"};
+			foreach (string slot: defaultSlots) {
+				if (GetGame().ConfigIsExisting(path + " " + slot)) slots.Insert(slot);
+			}
+		}
+		m_WeaponAttachmentSlots.Insert(weaponClass, slots);
+	}
+
+	protected string FindCompatibleAttachment(string weaponClass, string slotName) {
+		string path = "CfgWeapons " + weaponClass + " " + slotName;
+		if (GetGame().ConfigIsExisting(path)) {
+			array<string> attachments = new array<string>();
+			GetGame().ConfigGetTextArray(path, attachments);
+			if (attachments.Count() > 0) {
+				foreach (string attClass: attachments) {
+					if (GetGame().IsKindOf(attClass, "Inventory_Base")) return attClass;
+				}
+			}
+		}
+		return "";
+	}
+
+	protected void ClearPreview() {
+		if (m_Preview) { if (m_PreviewEntity) m_Preview.SetItem(null); m_Preview.Show(false); }
+		if (m_PreviewEntity && GetGame()) GetGame().ObjectDelete(m_PreviewEntity);
+		m_PreviewEntity = null; m_PreviewClass = "";
+		m_PreviewLoaded = false;
+	}
+	protected void LoadPreviewForSelection() {
+		DDMRow r = Selected();
+		if (!r) { ClearPreview(); return; }
+		if (m_TryOnMode && m_TryOnClass != r.ClassName) {
+			m_TryOnMode = false;
+			m_TryOnClass = "";
+			if (m_TryOnEntity && GetGame()) GetGame().ObjectDelete(m_TryOnEntity);
+			m_TryOnEntity = null;
+		}
+		if (m_PreviewClass != r.ClassName) ShowPreview(r.ClassName);
+	}
+	protected void Send(int op, string cls, array<string> overrideCart = null, map<string, string> bundleAttachments = null) {
+		if (!m_Status || !m_Buy || !m_Sell) return;
+		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
+		if (!p) return;
+		int now = GetGame().GetTime();
+		if (m_LastRequest != 0 && now - m_LastRequest < 500) return;
+		int token = 0;
+		if (m_Snapshot) token = m_Snapshot.Token;
+		m_LastRequest = now; m_Waiting = true;
+		m_Status.SetText("Waiting for server...");
+		m_Buy.Enable(false); m_Sell.Enable(false);
+		m_SentFilter = m_Filter;
+		if (op == DDMProtocol.CART) { m_CheckoutPending = true; p.DDMRequest(op, token, cls, m_Page, m_Filter, m_Cart, m_SortMode, m_InventoryOnly, m_Category); }
+		else if (op == DDMProtocol.SELL_BULK) p.DDMRequest(op, token, cls, m_Page, m_Filter, overrideCart, m_SortMode, m_InventoryOnly, m_Category);
+		else if (op == DDMProtocol.BUY_BUNDLE) p.DDMRequest(op, token, cls, m_Page, m_Filter, null, m_SortMode, m_InventoryOnly, m_Category, bundleAttachments);
+		else p.DDMRequest(op, token, cls, m_Page, m_Filter, null, m_SortMode, m_InventoryOnly, m_Category);
+	}
+	override void Update(float timeslice) {
+		super.Update(timeslice);
+		if (!m_List || !m_Search || !m_Status) return;
+		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
+		if (!p || !p.IsAlive() || p.IsUnconscious()) { Close(); return; }
+		if (GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
+		if (p.DDMClientRevision != m_Revision) {
+			m_Revision = p.DDMClientRevision; m_Snapshot = p.DDMClientSnapshot; m_Waiting = false;
+			if (m_Snapshot) {
+				if (m_CheckoutPending && m_Snapshot.CartDelivered > 0) {
+					for (int delivered = 0; delivered < m_Snapshot.CartDelivered && m_Cart.Count() > 0; delivered++) m_Cart.RemoveOrdered(0);
+				}
+				m_CheckoutPending = false;
+				foreach (DDMRow freshRow: m_Snapshot.Rows) {
+					if (CartCount(freshRow.ClassName) > 0) m_CartRows.Set(freshRow.ClassName, freshRow);
+				}
+				m_Page = m_Snapshot.Page;
+				m_InventoryValue.SetText("Inventory value   " + m_Snapshot.InventoryValue.ToString() + " CR");
+				if (!m_Snapshot.Favorites && m_Tab == 4) { m_Tab = 1; m_FavoritesOnly = false; }
+				if (!m_Snapshot.SmartInventory && m_Tab == 2) { m_Tab = 1; m_InventoryOnly = false; }
+				m_Status.SetText(m_Snapshot.Status);
+				if (m_Title) m_Title.SetText("DDM Market  /  " + m_Snapshot.Trader);
+				if (m_Snapshot.Token > 0) m_Balance.SetText(m_Snapshot.Balance.ToString() + " CR");
+				else m_Balance.SetText("-- CR");
+				if (m_Snapshot.Rows.Count() > 0 && (m_LastFullCatalogRev == 0 || m_Snapshot.Rows.Count() == DDMProtocol.MAX_ROWS || m_Page == 0)) {
+					m_FullCatalog.Clear();
+					foreach (DDMRow row: m_Snapshot.Rows) m_FullCatalog.Insert(row);
+					m_LastFullCatalogRev = m_Revision;
+				}
+			}
+			m_LocalFilterActive = false;
+			m_LocalFilteredRows.Clear();
+			MarkAllDirty();
+		}
+		if (m_Waiting && GetGame().GetTime() - m_LastRequest > 5000) {
+			m_Waiting = false; m_Snapshot = null; MarkAllDirty(); m_Balance.SetText("-- CR"); m_Status.SetText("No reply. Press Refresh.");
+		}
+		string filter = m_Search.GetText();
+		layoutRoot.FindAnyWidget("SearchHint").Show(filter == "");
+		filter.ToLower();
+		if (filter.Length() > 64) filter = filter.Substring(0, 64);
+		if (filter != m_Filter) { m_Filter = filter; m_FilterChanged = GetGame().GetTime(); }
+		if (m_FullCatalog.Count() > 0 && m_Filter != "") {
+			ApplyLocalFilter();
+			m_LocalFilterActive = true;
+		} else {
+			m_LocalFilterActive = false;
+			m_LocalFilteredRows.Clear();
+		}
+		if (!m_Waiting && m_Filter != m_SentFilter && GetGame().GetTime() - m_FilterChanged >= 550) { m_Page = 0; Send(DDMProtocol.REFRESH, ""); }
+		Detail();
+		ApplyDirty();
+	}
+	protected int CartCount(string cls) {
+		int n = 0; foreach (string entry: m_Cart) { if (entry == cls) n++; } return n;
+	}
+	protected int CartTotal() {
+		if (!m_Snapshot) return 0;
+		int total = 0;
+		foreach (string cartClass, DDMRow row: m_CartRows) {
+			int count = CartCount(cartClass);
+			for (int i = 0; i < count; i++) {
+				if (row.StableBuy) total += row.Buy;
+				else total += Math.Clamp(DDMPrice.At(row.BaseBuy, Math.Max(0, row.Stock - i), row.Capacity), row.BuyFloor, row.BuyCeiling);
+			}
+		}
+		return total;
+	}
+		return total;
+	}
+	protected int CalculateBundlePrice(DDMRow row) {
+		if (!m_Snapshot || !GetGame().IsKindOf(row.ClassName, "Weapon_Base") || m_SelectedAttachments.Count() == 0) return 0;
+		int total = row.Buy;
+		foreach (string slotName, string attClass: m_SelectedAttachments) {
+			if (attClass == "") continue;
+			DDMProduct attProduct = FindProductInSnapshot(attClass);
+			if (!attProduct) continue;
+			// Calculate attachment price based on its stock
+			int attStock = 0;
+			if (m_Snapshot) {
+				foreach (DDMRow snapRow: m_Snapshot.Rows) {
+					if (snapRow.ClassName == attClass) { attStock = snapRow.Stock; break; }
+				}
+			}
+			if (attStock <= 0) continue;
+			int attPrice = Math.Clamp(DDMPrice.At(attProduct.BaseBuy, attStock, attProduct.Capacity), attProduct.BuyFloor, attProduct.BuyCeiling);
+			total += attPrice;
+		}
+		return total;
+	}
+	protected DDMProduct FindProductInSnapshot(string className) {
+		if (!m_Snapshot) return null;
+		foreach (DDMRow snapRow: m_Snapshot.Rows) {
+			if (snapRow.ClassName == className) {
+				DDMProduct p = new DDMProduct();
+				p.ClassName = snapRow.ClassName;
+				p.BaseBuy = snapRow.BaseBuy;
+				p.BuyFloor = snapRow.BuyFloor;
+				p.BuyCeiling = snapRow.BuyCeiling;
+				p.Capacity = snapRow.Capacity;
+				return p;
+			}
+		}
+		return null;
+	}
+	protected void UpdateCart() {
+		if (!m_CartSummary || !m_CartAdd || !m_CartClear || !m_CartCheckout) return;
+		bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy;
+		DDMRow row = Selected();
+		int total = CartTotal();
+		m_CartSummary.SetText(string.Format("Basket   %1/%2 items   |   %3 CR", m_Cart.Count(), DDMProtocol.MAX_CART, total));
+		string entries = "";
+		foreach (string basketClass, DDMRow item: m_CartRows) {
+			int n = CartCount(basketClass);
+			if (n > 0 && entries.Length() < 60) {
+				if (entries != "") entries += ", ";
+				entries += item.Label + " x" + n.ToString();
+			}
+		}
+		if (entries == "") entries = "Basket is empty";
+		m_Icons.Tip(m_CartSummary, entries);
+		if (m_SellBulk) m_SellBulk.Enable(CanSellBulk());
+		m_CartAdd.Enable(active && row && row.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(row.ClassName) < row.Stock);
+		m_CartClear.Enable(!m_Waiting && m_Cart.Count() > 0);
+		m_CartCheckout.Enable(active && m_Cart.Count() > 0 && total <= m_Snapshot.Balance);
+	}
+	protected void MarkAllDirty() {
+		m_DirtyTabs = true;
+		m_DirtyCards = true;
+		m_DirtyCategories = true;
+		m_DirtyCart = true;
+		m_DirtyMetrics = true;
+		m_DirtyPreview = true;
+		m_DirtyDetail = true;
+		m_DirtyEmpty = true;
+		m_DirtyPageLabel = true;
+	}
+	protected void MarkCardsDirty() { m_DirtyCards = true; m_DirtyEmpty = true; m_DirtyPageLabel = true; }
+	protected void MarkCategoriesDirty() { m_DirtyCategories = true; }
+	protected void MarkCartDirty() { m_DirtyCart = true; }
+	protected void MarkPreviewDirty() { m_DirtyPreview = true; }
+	protected void MarkDetailDirty() { m_DirtyDetail = true; }
+	protected void ApplyDirty() {
+		if (m_DirtyTabs) ApplyTabs();
+		if (m_DirtyCategories) ApplyCategories();
+		if (m_DirtyCards) ApplyCards();
+		if (m_DirtyCart) UpdateCart();
+		if (m_DirtyPreview && !m_PreviewLoaded) LoadPreviewForSelection();
+		if (m_DirtyDetail) ApplyDetail();
+		if (m_DirtyEmpty) ApplyEmpty();
+		if (m_DirtyPageLabel) ApplyPageLabel();
+		m_DirtyTabs = m_DirtyCards = m_DirtyCategories = m_DirtyCart = m_DirtyMetrics = m_DirtyPreview = m_DirtyDetail = m_DirtyEmpty = m_DirtyPageLabel = false;
+	}
+	protected void ApplyTabs() {
+		bool trade = m_Tab != 0 && m_Tab != 3;
+		layoutRoot.FindAnyWidget("TradePanel").Show(trade);
+		layoutRoot.FindAnyWidget("BulletinPanel").Show(!trade);
+		layoutRoot.FindAnyWidget("BasketPanel").Show(trade && m_Tab != 2);
+		layoutRoot.FindAnyWidget("InventoryPanel").Show(m_Tab == 2 && m_Snapshot && m_Snapshot.SmartInventory);
+		layoutRoot.FindAnyWidget("MarketFilter").Show(m_Tab == 1 && m_Snapshot && m_Snapshot.SmartInventory);
+		Mark(layoutRoot.FindAnyWidget("MarketFilter"), m_InventoryOnly && m_Tab == 1);
+		m_Favorite.Show(m_Snapshot && m_Snapshot.Favorites);
+		for (int tab = 0; tab < m_Tabs.Count(); tab++) Mark(m_Tabs[tab], tab == m_Tab);
+		m_Tabs[2].Show(m_Snapshot && m_Snapshot.SmartInventory);
+		m_Tabs[4].Show(m_Snapshot && m_Snapshot.Favorites);
+		TextWidget heading = TextWidget.Cast(layoutRoot.FindAnyWidget("BulletinTitle"));
+		if (m_Tab == 3) heading.SetText("Community orders");
+		else heading.SetText("Market overview");
+	}
+	protected void ApplyCategories() {
+		Mark(m_Categories[0], m_Category == "");
+		int count = 0;
+		if (m_Snapshot) count = m_Snapshot.Categories.Count();
+		int perPage = m_Categories.Count() - 1;
+		m_CategoryPage = Math.Min(m_CategoryPage, Math.Max(0, count - 1) / perPage);
+		for (int i = 1; i <= perPage; i++) {
+			int index = m_CategoryPage * perPage + i - 1;
+			Widget category = m_Categories[i];
+			category.Show(index < count);
+			if (index >= count) continue;
+			string label = m_Snapshot.Categories[index];
+			TextWidget.Cast(category.FindAnyWidget("CategoryText" + i.ToString())).SetText(label);
+			Mark(category, m_Category == label);
+		}
+		Widget previous = layoutRoot.FindAnyWidget("CategoryPrev");
+		Widget next = layoutRoot.FindAnyWidget("CategoryNext");
+		if (previous && next) {
+			previous.Show(count > perPage);
+			next.Show(count > perPage);
+			previous.Enable(m_CategoryPage > 0);
+			next.Enable((m_CategoryPage + 1) * perPage < count);
+		}
+	}
+	protected void ApplyLocalFilter() {
+		m_LocalFilteredRows.Clear();
+		if (m_FullCatalog.Count() == 0) return;
+		string filter = m_Filter;
+		filter.ToLower();
+		foreach (DDMRow row: m_FullCatalog) {
+			if (m_FavoritesOnly && m_Favorites.Classes.Find(row.ClassName) == -1) continue;
+			if (filter != "") {
+				string search = row.Label + " " + row.ClassName + " " + row.Category;
+				search.ToLower();
+				if (search.IndexOf(filter) == -1) continue;
+			}
+			m_LocalFilteredRows.Insert(row);
+		}
+	}
+	protected void ApplyCards() {
+		m_List.ClearItems();
+		m_Visible.Clear();
+		m_SelectedIndex = -1;
+		if (m_Tab == 0 || m_Tab == 3) {
+			ClearPreview();
+			if (!m_Snapshot) return;
+			if (m_Tab == 0) {
+				foreach (string line: m_Snapshot.Bulletin) m_List.AddItem(line, null, 0);
+				if (m_Snapshot.Bulletin.Count() == 0) m_List.AddItem("Market bulletin has no entries.", null, 0);
+			}
+			foreach (DDMOrderView order: m_Snapshot.Orders) {
+				m_List.AddItem(string.Format("%1  |  %2/%3  |  %4 players  |  %5 min", order.Label, order.Progress, order.Target, order.Participants, order.MinutesLeft), null, 0);
+				m_List.AddItem(string.Format("Your contribution: %1  |  Potential bonus: %2 CR  |  Pool: %3 CR", order.Personal, order.Personal * order.Reward, order.Target * order.Reward), null, 0);
+			}
+			if (m_Tab == 3 && m_Snapshot.Orders.Count() == 0) m_List.AddItem("No active orders at this trader.", null, 0);
+			return;
+		}
+		ref array<ref DDMRow> sourceRows = m_LocalFilterActive ? m_LocalFilteredRows : (m_Snapshot ? m_Snapshot.Rows : new array<ref DDMRow>());
+		for (int i = 0; i < sourceRows.Count(); i++) {
+			DDMRow row = sourceRows[i];
+			if (m_FavoritesOnly && m_Favorites.Classes.Find(row.ClassName) == -1) continue;
+			if (m_SelectedIndex == -1 || row.ClassName == m_SelectedClass) m_SelectedIndex = m_Visible.Count();
+			m_Visible.Insert(i);
+		}
+		for (int k = 0; k < m_Cards.Count(); k++) {
+			Widget card = m_Cards[k];
+			card.Show(k < m_Visible.Count());
+			if (k >= m_Visible.Count()) continue;
+			DDMRow product = sourceRows[m_Visible[k]];
+			string price = "Unavailable";
+			if ((m_Tab == 2 || !product.CanBuy) && product.CanSell) price = product.Sell.ToString() + " CR";
+			else if (product.CanBuy) price = product.Buy.ToString() + " CR";
+			if (m_Tab == 2) price += "   |   " + product.Owned.ToString() + " owned";
+			if (m_Loot.Find(product.ClassName) != -1) price += "   |   selected";
+			TextWidget.Cast(card.FindAnyWidget("CardTitle" + k.ToString())).SetText(product.Label);
+			TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString())).SetText(price);
+			ImageWidget glyph = ImageWidget.Cast(card.FindAnyWidget("CardGlyph" + k.ToString()));
+			string icon = "preview";
+			if (GetGame().ConfigIsExisting("CfgMagazines " + product.ClassName)) icon = "ammo";
+			else if (m_Favorites.Classes.Find(product.ClassName) != -1) icon = "heart";
+			glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
+			glyph.SetImage(0);
+			m_Icons.Tip(card, product.Label);
+		}
+		PaintCards();
+	}
+	protected void ApplyEmpty() {
+		Widget empty = layoutRoot.FindAnyWidget("EmptyCatalog");
+		empty.Show(m_Visible.Count() == 0);
+		string emptyText = "No matching items";
+		if (!m_Snapshot) emptyText = "Loading catalog...";
+		else if (m_Snapshot.Token == 0) emptyText = "Outside the market area";
+		else if (m_Tab == 4) emptyText = "No favorites on this page";
+		else if (m_LocalFilterActive) emptyText = "No matching items (local filter)";
+		TextWidget.Cast(empty).SetText(emptyText);
+	}
+	protected void ApplyPageLabel() {
+		if (m_LocalFilterActive) {
+			m_PageLabel.SetText(string.Format("Local filter: %1 items", m_LocalFilteredRows.Count()));
+			return;
+		}
+		int pages = 1;
+		if (m_Snapshot && m_Snapshot.Total > 0) pages = (m_Snapshot.Total - 1) / DDMProtocol.MAX_ROWS + 1;
+		m_PageLabel.SetText(string.Format("%1 / %2", m_Page + 1, pages));
+	}
+	protected void ApplyDetail() {
+		if (!m_Detail || !m_Buy || !m_Sell) return;
+		DDMRow r = Selected();
+		if (!r) { m_CanBuyFocus = false; m_Icons.Begin(); m_Icons.End(); if (m_BuyLabel) m_BuyLabel.SetText("Buy"); if (m_SellLabel) m_SellLabel.SetText("Sell"); if (m_History) m_History.SetText(""); if (m_Favorite) m_Favorite.Enable(false); if (m_AttachmentsToggle) m_AttachmentsToggle.Show(false); ClearPreview(); m_Detail.SetText("Select an item"); m_Buy.Enable(false); m_Sell.Enable(false); return; }
+		m_SelectedClass = r.ClassName;
+		m_Detail.SetText(r.Label);
+		m_Icons.Tip(m_Detail, r.Label + " / " + r.Category);
+		if (m_History) {
+			string historyText = "";
+			for (int i = Math.Max(0, r.History.Count() - 5); i < r.History.Count(); i++) {
+				if (historyText != "") historyText += " > ";
+				historyText += r.History[i].ToString();
+			}
+			m_History.SetText(historyText);
+		}
+		if (m_Favorite) {
+			m_Favorite.Enable(!m_Waiting && m_Snapshot.Favorites);
+			bool favorite = m_Favorites.Classes.Find(r.ClassName) != -1;
+			Mark(m_Favorite, favorite);
+			if (!favorite) m_Icons.Tip(m_Favorite, "Add favorite");
+			else m_Icons.Tip(m_Favorite, "Remove favorite");
+		}
+		if (m_AttachmentsToggle) {
+			m_AttachmentsToggle.Show(GetGame().IsKindOf(r.ClassName, "Weapon_Base"));
+			if (GetGame().IsKindOf(r.ClassName, "Weapon_Base")) {
+				m_AttachmentsToggle.Enable(!m_Waiting);
+				Mark(m_AttachmentsToggle, m_ShowAttachments);
+				m_Icons.Tip(m_AttachmentsToggle, m_ShowAttachments ? "Hide weapon attachments" : "Show weapon attachments");
+			}
+		}
+		if (m_AttachmentSlotsPanel) {
+			bool isWeapon = GetGame().IsKindOf(r.ClassName, "Weapon_Base");
+			m_AttachmentSlotsPanel.Show(isWeapon && m_ShowAttachments);
+			if (isWeapon && m_ShowAttachments) {
+				PopulateAttachmentSlots(r.ClassName);
+			}
+		}
+		if (m_TryOn) {
+			bool isClothing = IsClothing(r.ClassName);
+			m_TryOn.Show(isClothing);
+			if (isClothing) {
+				m_TryOn.Enable(!m_Waiting);
+				Mark(m_TryOn, m_TryOnMode && m_TryOnClass == r.ClassName);
+				m_Icons.Tip(m_TryOn, m_TryOnMode ? "Return to item preview" : "Try on clothing/armor");
+			}
+		}
+		bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0;
+		m_CanBuyFocus = active && m_Snapshot.AllowBuy && r.CanBuy && r.Stock > 0 && m_Snapshot.Balance >= r.Buy;
+		m_Buy.Enable(m_CanBuyFocus);
+		if (m_BuyLabel) {
+			int bundlePrice = CalculateBundlePrice(r);
+			if (bundlePrice > 0 && bundlePrice != r.Buy) {
+				m_BuyLabel.SetText("Buy Bundle  " + bundlePrice.ToString() + " CR");
+			} else {
+				m_BuyLabel.SetText("Buy  " + r.Buy.ToString() + " CR");
+			}
+		}
+		if (m_SellLabel) m_SellLabel.SetText("Sell  " + r.Sell.ToString() + " CR");
+		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+		ItemBase held = null;
+		if (player) held = ItemBase.Cast(player.GetItemInHands());
+		bool validHands = held && held.GetType() == r.ClassName && held.GetHealthLevel() == GameConstants.STATE_PRISTINE;
+		m_Sell.Enable(active && m_Snapshot.AllowSell && r.CanSell && validHands && r.Stock < r.TradeCapacity);
+		MarkPreviewDirty();
+	}
+	protected void Mark(Widget button, bool selected) {
+		Widget marker = button.FindAnyWidget(button.GetName() + "Active");
+		if (marker) marker.Show(selected);
+	}
+	protected void PaintCards() {
+		for (int i = 0; i < m_Cards.Count(); i++) Mark(m_Cards[i], i == m_SelectedIndex);
+	}
+	protected void ReadMetricConfig(DDMRow row) {
+		if (m_MetricConfig == row.ClassName) return;
+		m_MetricConfig = row.ClassName;
+		string path = "CfgVehicles " + row.ClassName;
+		string magazinePath = "CfgMagazines " + row.ClassName;
+		if (GetGame().ConfigIsExisting(magazinePath)) path = magazinePath;
+		m_ConfigWeight = GetGame().ConfigGetFloat(path + " weight");
+		m_ConfigAmmo = 0;
+		if (path == magazinePath) m_ConfigAmmo = GetGame().ConfigGetInt(path + " count");
+		m_ConfigLiquid = GetGame().ConfigGetInt(path + " liquidContainerType") > 0;
+		m_ConfigQuantity = GetGame().ConfigGetFloat(path + " varQuantityMax");
+		m_ConfigCaliber = DDMIconRack.ReadCaliber(path);
+		m_ConfigSlots = 0;
+		m_ConfigCargo = 0;
+		array<int> dimensions = new array<int>();
+		GetGame().ConfigGetIntArray(path + " itemSize", dimensions);
+		if (dimensions.Count() == 2 && dimensions[0] > 0 && dimensions[1] > 0) m_ConfigSlots = dimensions[0] * dimensions[1];
+		dimensions.Clear();
+		GetGame().ConfigGetIntArray(path + " itemsCargoSize", dimensions);
+		if (dimensions.Count() == 2 && dimensions[0] > 0 && dimensions[1] > 0) m_ConfigCargo = dimensions[0] * dimensions[1];
+	}
+	protected void RenderMetrics(DDMRow row, ItemBase held) {
+		if (!m_Icons) return;
+		int now = GetGame().GetTime();
+		if (m_MetricRow == row && now < m_NextMetricRefresh) return;
+		m_MetricRow = row;
+		m_NextMetricRefresh = now + 400;
+		m_Icons.Begin();
+		if (!row) { m_Icons.End(); return; }
+		ReadMetricConfig(row);
+		if (row.CanSell) m_Icons.Number("coins", row.Sell.ToString() + " CR", "Proceeds from one eligible sale");
+		else if (row.CanBuy) m_Icons.Number("coins", row.Buy.ToString() + " CR", "Current purchase price");
+		m_Icons.Number("stock", string.Format("%1/%2", row.Stock, row.Capacity), "Market stock / capacity");
+		if (m_ConfigSlots > 0) {
+			m_Icons.Number("grid", m_ConfigSlots.ToString(), "Inventory cells occupied");
+			if (row.CanSell) m_Icons.Number("yield", DDMIconRack.NumberText(row.Sell / (1.0 * m_ConfigSlots)), "Credits per inventory cell");
+		}
+		if (m_Snapshot.ShowDemand) m_Icons.Number("demand", row.Demand.ToString() + "/100", "Current demand score");
+		int samples = row.History.Count();
+		if (samples >= 2 && row.History[samples - 2] > 0) {
+			int previous = row.History[samples - 2];
+			float movement = 100.0 * (row.History[samples - 1] - previous) / previous;
+			if (movement > 0) m_Icons.Number("up", "+" + DDMIconRack.NumberText(movement) + "%", "Purchase price rose since the previous sample");
+			else if (movement < 0) m_Icons.Number("down", DDMIconRack.NumberText(movement) + "%", "Purchase price fell since the previous sample");
+		}
+		if (held && held.GetType() == row.ClassName) {
+			string condition = DDMIconRack.ConditionName(held.GetHealthLevel());
+			if (condition != "") m_Icons.Number("shield", condition, "Condition of the item in your hands");
+			int grams = held.GetWeight();
+			if (grams > 0) m_Icons.Number("weight", DDMIconRack.NumberText(grams / 1000.0) + " kg", "Weight of the item in your hands");
+			Magazine magazine = Magazine.Cast(held);
+			if (magazine && magazine.GetAmmoMax() > 0) {
+				m_Icons.Number("ammo", string.Format("%1/%2", magazine.GetAmmoCount(), magazine.GetAmmoMax()), "Rounds in hands / magazine capacity");
+			} else if (held.HasQuantity() && held.GetQuantityMax() > 0) {
+				string quantity = string.Format("%1/%2", DDMIconRack.NumberText(held.GetQuantity()), held.GetQuantityMax());
+				if (m_ConfigLiquid || held.GetLiquidType() > 0) m_Icons.Number("liquid", quantity + " ml", "Liquid in hands / vessel capacity");
+				else m_Icons.Number("stack", quantity, "Quantity in hands / stack limit");
+			}
+			CargoBase cargo = held.GetInventory().GetCargo();
+			if (cargo && cargo.GetWidth() > 0 && cargo.GetHeight() > 0) m_Icons.Number("cargo", (cargo.GetWidth() * cargo.GetHeight()).ToString(), "Cargo cells in the container in your hands");
+		} else {
+			if (m_ConfigWeight > 0) m_Icons.Number("weight", DDMIconRack.NumberText(m_ConfigWeight / 1000.0) + " kg", "Base weight from the game configuration");
+			if (m_ConfigAmmo > 0) m_Icons.Number("ammo", m_ConfigAmmo.ToString(), "Magazine capacity from the game configuration");
+			else if (m_ConfigQuantity > 0) {
+				if (m_ConfigLiquid) m_Icons.Number("liquid", DDMIconRack.NumberText(m_ConfigQuantity) + " ml", "Maximum capacity from the game configuration");
+				else m_Icons.Number("stack", DDMIconRack.NumberText(m_ConfigQuantity), "Maximum quantity from the game configuration");
+			}
+			if (m_ConfigCargo > 0) m_Icons.Number("cargo", m_ConfigCargo.ToString(), "Cargo cells from the game configuration");
+		}
+		if (m_ConfigCaliber != "") m_Icons.Number("caliber", m_ConfigCaliber, "Caliber identifier from the ammunition configuration");
+		m_Icons.End();
+	}
+	protected DDMRow Selected() {
+		if (m_Tab == 0 || m_Tab == 3 || m_SelectedIndex < 0 || m_SelectedIndex >= m_Visible.Count()) return null;
+		ref array<ref DDMRow> sourceRows = m_LocalFilterActive ? m_LocalFilteredRows : (m_Snapshot ? m_Snapshot.Rows : new array<ref DDMRow>());
+		if (sourceRows.Count() == 0) return null;
+		return sourceRows[m_Visible[m_SelectedIndex]];
+	}
+	override bool OnClick(Widget w, int x, int y, int button) {
+		if (!w) return false;
+		string name = w.GetName();
+		if (name == "Close") { Close(); return true; }
+		int card = m_Cards.Find(w);
+		if (card >= 0 && card < m_Visible.Count()) {
+			m_SelectedIndex = card;
+			m_SelectedClass = Selected().ClassName;
+			PaintCards();
+			MarkDetailDirty();
+			MarkPreviewDirty();
+			return true;
+		}
+		if (name == "CategoryPrev" || name == "CategoryNext") {
+			if (name == "CategoryPrev") m_CategoryPage--;
+			else m_CategoryPage++;
+			MarkCategoriesDirty();
+			return true;
+		}
+		if (GetGame().GetTime() - m_LastRequest < 500) return true;
+		int category = m_Categories.Find(w);
+		if (category >= 0 && !m_Waiting && m_Snapshot) {
+			string chosen = "";
+			int categoryIndex = m_CategoryPage * (m_Categories.Count() - 1) + category - 1;
+			if (category > 0 && categoryIndex < m_Snapshot.Categories.Count()) chosen = m_Snapshot.Categories[categoryIndex];
+			if (m_Category != chosen) {
+				m_Category = chosen;
+				m_Page = 0;
+				Send(DDMProtocol.REFRESH, "");
+				MarkCategoriesDirty();
+			}
+			return true;
+		}
+		if (name == "Prev" && !m_Waiting && m_Snapshot && m_Page > 0) { m_Page--; Send(DDMProtocol.REFRESH, ""); return true; }
+		if (name == "Next" && !m_Waiting && m_Snapshot && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total) { m_Page++; Send(DDMProtocol.REFRESH, ""); return true; }
+		if (name == "MarketFilter" && !m_Waiting && m_Snapshot && m_Snapshot.SmartInventory) {
+			m_InventoryOnly = !m_InventoryOnly;
+			m_Page = 0;
+			m_Icons.Tip(w, "Filter: show owned items");
+			if (m_InventoryOnly) m_Icons.Tip(w, "Filter: show all items");
+			Send(DDMProtocol.REFRESH, "");
+			return true;
+		}
+		if (name == "Refresh" && !m_Waiting) { Send(DDMProtocol.REFRESH, ""); return true; }
+		if (name == "CartClear" && !m_Waiting) { m_Cart.Clear(); m_CartRows.Clear(); MarkCartDirty(); return true; }
+		if (name == "Sort" && !m_Waiting) {
+			m_SortMode = (m_SortMode + 1) % 3;
+			if (m_SortMode == 0) m_Icons.Tip(m_Sort, "Sort: price");
+			else if (m_SortMode == 1) m_Icons.Tip(m_Sort, "Sort: demand");
+			else m_Icons.Tip(m_Sort, "Sort: credits per slot");
+			m_Page = 0; Send(DDMProtocol.REFRESH, "");
+			return true;
+		}
+		if (!m_Waiting && m_Snapshot) {
+			int newTab = -1;
+			if (name == "OverviewTab") newTab = 0;
+			if (name == "MarketTab") newTab = 1;
+			if (name == "InventoryView" && m_Snapshot.SmartInventory) newTab = 2;
+			if (name == "OrdersTab") newTab = 3;
+			if (name == "FavoritesView" && m_Snapshot.Favorites) newTab = 4;
+			if (newTab >= 0 && newTab != m_Tab) {
+				m_Tab = newTab;
+				m_Category = "";
+				m_CategoryPage = 0;
+				m_FavoritesOnly = m_Tab == 4;
+				m_InventoryOnly = m_Tab == 2;
+				m_Page = 0;
+				MarkAllDirty();
+				if (m_Tab != 0 && m_Tab != 3) Send(DDMProtocol.REFRESH, "");
+				return true;
+			}
+		}
+		if (name == "Favorite" && !m_Waiting && m_Snapshot && m_Snapshot.Favorites) {
+			DDMRow favoriteRow = Selected();
+			if (!favoriteRow) return true;
+			int existing = m_Favorites.Classes.Find(favoriteRow.ClassName);
+			if (existing != -1) m_Favorites.Classes.RemoveOrdered(existing);
+			else if (m_Favorites.Classes.Count() < DDMProtocol.MAX_PRODUCTS) m_Favorites.Classes.Insert(favoriteRow.ClassName);
+			string saveError;
+			if (!JsonFileLoader<DDMFavorites>.SaveFile(FAVORITES_FILE, m_Favorites, saveError)) m_Status.SetText("Favorites could not be saved to your profile.");
+			MarkAllDirty();
+			return true;
+		}
+		if (name == "AttachmentsToggle" && !m_Waiting && m_Snapshot) {
+			m_ShowAttachments = !m_ShowAttachments;
+			Mark(m_AttachmentsToggle, m_ShowAttachments);
+			m_Icons.Tip(m_AttachmentsToggle, m_ShowAttachments ? "Hide weapon attachments" : "Show weapon attachments");
+			if (m_PreviewEntity) ShowPreview(m_PreviewClass);
+			return true;
+		}
+		if (name == "TryOn" && !m_Waiting && m_Snapshot) {
+			DDMRow tryOnRow = Selected();
+			if (!tryOnRow) return true;
+			if (!IsClothing(tryOnRow.ClassName)) return true;
+			ToggleTryOn(tryOnRow.ClassName);
+			return true;
+		}
+		for (int slot = 0; slot < 6; slot++) {
+			ButtonWidget slotToggle = ButtonWidget.Cast(layoutRoot.FindAnyWidget("AttachSlot" + slot.ToString() + "Toggle"));
+			if (slotToggle && name == "AttachSlot" + slot.ToString() + "Toggle" && !m_Waiting && m_Snapshot) {
+				OnAttachmentSlotClick(slot);
+				return true;
+			}
+		}
+		if (name == "SelectLoot" && !m_Waiting && m_Snapshot && m_Snapshot.AllowSell) {
+			DDMRow lootRow = Selected();
+			if (!lootRow) return true;
+			int index = m_Loot.Find(lootRow.ClassName);
+			if (index != -1) { m_Loot.RemoveOrdered(index); MarkAllDirty(); return true; }
+			if (lootRow.Sellable < 1) m_Status.SetText("Select pristine empty loot from cargo.");
+			else if (m_Loot.Count() >= DDMProtocol.MAX_CART) m_Status.SetText("Sale list is full.");
+			else { m_Loot.Insert(lootRow.ClassName); MarkAllDirty(); }
+			return true;
+		}
+		if (name == "SellBulk" && CanSellBulk()) {
+			Send(DDMProtocol.SELL_BULK, "", m_Loot);
+			m_Loot.Clear(); MarkAllDirty(); return true;
+		}
+		DDMRow r = Selected();
+		if (name == "CartCheckout" && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowBuy && m_Cart.Count() > 0 && CartTotal() <= m_Snapshot.Balance) { Send(DDMProtocol.CART, ""); return true; }
+		if (r && !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0) {
+			if (name == "CartAdd" && m_Snapshot.AllowBuy && r.CanBuy && m_Cart.Count() < DDMProtocol.MAX_CART && CartCount(r.ClassName) < r.Stock) { m_Cart.Insert(r.ClassName); m_CartRows.Set(r.ClassName, r); MarkCartDirty(); return true; }
+			if (name == "Buy" && m_Snapshot.AllowBuy && r.CanBuy) {
+				// Check if weapon has selected attachments for bundle purchase
+				if (GetGame().IsKindOf(r.ClassName, "Weapon_Base") && m_SelectedAttachments.Count() > 0) {
+					map<string, string> bundleAtts = new map<string, string>();
+					foreach (string slotName, string attClass: m_SelectedAttachments) {
+						if (attClass != "") bundleAtts.Set(slotName, attClass);
+					}
+					if (bundleAtts.Count() > 0) {
+						Send(DDMProtocol.BUY_BUNDLE, r.ClassName, null, bundleAtts);
+						return true;
+					}
+				}
+				Send(DDMProtocol.BUY, r.ClassName); return true;
+			}
+			if (name == "Sell" && m_Snapshot.AllowSell && r.CanSell) { Send(DDMProtocol.SELL, r.ClassName); return true; }
+		}
+		return super.OnClick(w, x, y, button);
+	}
+	protected void PopulateAttachmentSlots(string weaponClass) {
+		if (!m_AttachmentSlotsPanel) return;
+		array<string> slots = new array<string>();
+		GetWeaponAttachmentSlots(weaponClass, slots);
+		string slotNames[6] = {"weaponOptics", "weaponMuzzle", "weaponHandguard", "weaponButtstock", "weaponFlashlight", "weaponWrap"};
+		string displayNames[6] = {"Optics", "Muzzle", "Handguard", "Buttstock", "Flashlight", "Wrap"};
+		for (int i = 0; i < 6; i++) {
+			Widget slotWidget = m_AttachmentSlotWidgets.Get(i);
+			if (!slotWidget) continue;
+			ButtonWidget toggle = ButtonWidget.Cast(slotWidget.FindAnyWidget("AttachSlot" + i.ToString() + "Toggle"));
+			if (!toggle) continue;
+			string slotName = slotNames[i];
+			string displayName = displayNames[i];
+			bool hasSlot = false;
+			foreach (string s: slots) { if (s == slotName) { hasSlot = true; break; } }
+			slotWidget.Show(hasSlot);
+			if (!hasSlot) continue;
+			array<string> attachments = new array<string>();
+			string path = "CfgWeapons " + weaponClass + " " + slotName;
+			if (GetGame().ConfigIsExisting(path)) {
+				GetGame().ConfigGetTextArray(path, attachments);
+			}
+			string currentSelection = m_SelectedAttachments.Get(slotName);
+			if (attachments.Count() > 0) {
+				toggle.Enable(true);
+				string label = "None";
+				if (currentSelection != "") {
+					string attPath = "CfgVehicles " + currentSelection;
+					if (GetGame().ConfigIsExisting(attPath)) {
+						GetGame().ConfigGetText(attPath + " displayName", label);
+						if (label == "") label = currentSelection;
+					} else {
+						label = currentSelection;
+					}
+				}
+				toggle.SetText(label);
+			} else {
+				toggle.Enable(false);
+				toggle.SetText("N/A");
+			}
+		}
+	}
+	protected void OnAttachmentSlotClick(int slotIndex) {
+		if (!m_AttachmentSlotsPanel) return;
+		string slotNames[6] = {"weaponOptics", "weaponMuzzle", "weaponHandguard", "weaponButtstock", "weaponFlashlight", "weaponWrap"};
+		if (slotIndex < 0 || slotIndex >= 6) return;
+		string slotName = slotNames[slotIndex];
+		DDMRow r = Selected();
+		if (!r) return;
+		array<string> attachments = new array<string>();
+		string path = "CfgWeapons " + r.ClassName + " " + slotName;
+		if (GetGame().ConfigIsExisting(path)) {
+			GetGame().ConfigGetTextArray(path, attachments);
+		}
+		if (attachments.Count() == 0) return;
+		string current = m_SelectedAttachments.Get(slotName);
+		int currentIndex = -1;
+		for (int i = 0; i < attachments.Count(); i++) {
+			if (attachments[i] == current) { currentIndex = i; break; }
+		}
+		int nextIndex = (currentIndex + 1) % (attachments.Count() + 1);
+		if (nextIndex == attachments.Count()) {
+			m_SelectedAttachments.Remove(slotName);
+		} else {
+			m_SelectedAttachments.Set(slotName, attachments[nextIndex]);
+		}
+		PopulateAttachmentSlots(r.ClassName);
+		if (m_PreviewEntity && m_ShowAttachments) {
+			ShowPreview(r.ClassName);
+		}
+	}
+	protected void ToggleTryOn(string className) {
+		if (!m_Preview || !GetGame().IsClient()) return;
+		if (m_TryOnMode && m_TryOnClass == className) {
+			m_TryOnMode = false;
+			m_TryOnClass = "";
+			if (m_TryOnEntity && GetGame()) GetGame().ObjectDelete(m_TryOnEntity);
+			m_TryOnEntity = null;
+			m_Preview.SetItem(m_PreviewEntity);
+			m_Preview.Show(true);
+			Mark(m_TryOn, false);
+			m_Icons.Tip(m_TryOn, "Try on clothing/armor");
+		} else {
+			m_TryOnMode = true;
+			m_TryOnClass = className;
+			PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+			if (!player) return;
+			Object previewObject = GetGame().CreateObjectEx("SurvivorM_Mirek", "0 0 0", ECE_LOCAL | ECE_CREATEPHYSICS | ECE_TRACE);
+			EntityAI entity = EntityAI.Cast(previewObject);
+			if (!entity) { if (previewObject) GetGame().ObjectDelete(previewObject); return; }
+			dBodyDestroy(entity);
+			entity.DisableSimulation(true);
+			entity.SetAllowDamage(false);
+			EntityAI clothing = EntityAI.Cast(GetGame().CreateObjectEx(className, "0 0 0", ECE_LOCAL | ECE_CREATEPHYSICS | ECE_TRACE));
+			if (clothing) {
+				dBodyDestroy(clothing);
+				clothing.DisableSimulation(true);
+				clothing.SetAllowDamage(false);
+				if (entity.GetInventory().CanAddAttachmentEx(clothing, GetClothingSlot(className))) {
+					entity.GetInventory().CreateAttachmentEx(clothing, GetClothingSlot(className));
+				} else {
+					GetGame().ObjectDelete(clothing);
+				}
+			}
+			m_TryOnEntity = entity;
+			m_Preview.SetItem(m_TryOnEntity);
+			m_Preview.Show(true);
+			Mark(m_TryOn, true);
+			m_Icons.Tip(m_TryOn, "Return to item preview");
+		}
+	}
+	protected bool IsClothing(string className) {
+		string path = "CfgVehicles " + className;
+		if (!GetGame().ConfigIsExisting(path)) return false;
+		int itemType = GetGame().ConfigGetInt(path + " itemType");
+		return itemType == 2 || itemType == 3 || itemType == 4;
+	}
+	protected string GetClothingSlot(string className) {
+		string path = "CfgVehicles " + className;
+		if (!GetGame().ConfigIsExisting(path)) return "";
+		string slot;
+		GetGame().ConfigGetText(path + " inventorySlot", slot);
+		if (slot != "") return slot;
+		string itemType;
+		GetGame().ConfigGetText(path + " itemType", itemType);
+		if (itemType == "2") return "Body";
+		if (itemType == "3") return "Headgear";
+		if (itemType == "4") return "Eyewear";
+		return "Body";
+	}
+	protected bool CanSellBulk() {
+		return !m_Waiting && m_Filter == m_SentFilter && m_Snapshot && m_Snapshot.Token > 0 && m_Snapshot.AllowSell && m_Loot.Count() > 0;
+	}
 };
