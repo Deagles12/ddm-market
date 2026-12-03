@@ -5,14 +5,14 @@ class DDMServer {
  static const string STATE = "$profile:DDM_Market/Ledger.json";
  static const string JOURNAL = "$profile:DDM_Market/Pending.json";
  static const string BACKUP = "$profile:DDM_Market/Ledger.previous.json";
-  static const int MAX_REVISION = 1999999999;
+ static const int MAX_REVISION = 1999999999;
  protected ref map<int, ref map<string, bool>> m_ZoneClasses = new map<int, ref map<string, bool>>();
  protected ref map<int, ref DDMBulletinCache> m_Bulletins = new map<int, ref DDMBulletinCache>();
  protected ref map<int, Object> m_Terminals = new map<int, Object>();
  protected ref map<string, string> m_SearchKeys = new map<string, string>();
  protected ref map<string, ref DDMProduct> m_Products = new map<string, ref DDMProduct>();
- protected ref map<string, ref DDMStock> m_Stocks = new map<string, ref DDMStock>();
  protected ref map<string, ref DDMAccount> m_Accounts = new map<string, ref DDMAccount>();
+ protected ref map<int, ref map<string, ref DDMZoneStock>> m_ZoneStocks = new map<int, ref map<string, ref DDMZoneStock>>();
  protected static ref DDMServer s_Instance;
  protected ref DDMConfig m_Config;
  protected ref DDMLedger m_State;
@@ -53,7 +53,19 @@ class DDMServer {
   if (FileExist(STATE)) {
    if (!JsonFileLoader<DDMLedger>.LoadFile(STATE, m_State, error)) { Print("[DDM] " + error); return; }
   } else {
-   foreach (DDMProduct initial: m_Config.Products) m_State.Stocks.Insert(new DDMStock(initial.ClassName, initial.InitialStock));
+   for (int zoneIndex = 0; zoneIndex < Math.Max(1, m_Config.Zones.Count()); zoneIndex++) {
+    foreach (DDMProduct initial: m_Config.Products) {
+     int initialStock = initial.InitialStock;
+     int capacity = initial.Capacity;
+     if (zoneIndex < m_Config.Zones.Count()) {
+      DDMZone zone = m_Config.Zones[zoneIndex];
+      if (zone.InitialStockOverride >= 0) initialStock = zone.InitialStockOverride;
+      if (zone.CapacityOverride > 0) capacity = zone.CapacityOverride;
+      initialStock = Math.Clamp(initialStock, 0, capacity);
+     }
+     m_State.ZoneStocks.Insert(new DDMZoneStock(zoneIndex, initial.ClassName, initialStock));
+    }
+   }
    if (!Save()) return;
   }
   if (!ValidateState()) { Print("[DDM] Invalid ledger or pending trade; market locked"); return; }
@@ -66,14 +78,23 @@ class DDMServer {
    m_State.Version = 3;
    if (!Save()) return;
   }
-  if (!m_State.History) m_State.History = new array<ref DDMPricePoint>(); if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>(); if (!m_State.Contributions) m_State.Contributions = new array<ref DDMContribution>();
+  if (m_State.Version == 3) {
+   if (!MigrateV3ToV4()) return;
+  }
+  if (!m_State.History) m_State.History = new array<ref DDMPricePoint>();
+  if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>();
+  if (!m_State.Contributions) m_State.Contributions = new array<ref DDMContribution>();
+  if (!m_State.ZoneStocks) m_State.ZoneStocks = new array<ref DDMZoneStock>();
+  if (!m_State.ZoneHistory) m_State.ZoneHistory = new array<ref DDMZonePricePoint>();
   m_Bulletins.Clear();
-  m_Products.Clear(); m_Stocks.Clear(); m_Accounts.Clear(); m_SearchKeys.Clear();
-  foreach (DDMStock st: m_State.Stocks) m_Stocks.Insert(st.ClassName, st);
+  m_Products.Clear(); m_Accounts.Clear(); m_SearchKeys.Clear(); m_ZoneStocks.Clear();
   foreach (DDMAccount ac: m_State.Accounts) m_Accounts.Insert(ac.Id, ac);
+  foreach (DDMZoneStock zs: m_State.ZoneStocks) {
+   if (!m_ZoneStocks.Contains(zs.ZoneIndex)) m_ZoneStocks.Insert(zs.ZoneIndex, new map<string, ref DDMZoneStock>());
+   m_ZoneStocks.Get(zs.ZoneIndex).Insert(zs.ClassName, zs);
+  }
   foreach (DDMProduct p: m_Config.Products) {
    m_Products.Insert(p.ClassName, p);
-   p.Stock = FindStock(p.ClassName).Count;
    p.Slots = 1;
    p.ReserveSpread = m_Config.DynamicDemand || m_Config.CommunityOrders;
    if (m_Config.DynamicDemand) p.Pricing = m_Config.Demand;
@@ -86,11 +107,11 @@ class DDMServer {
    GetGame().ConfigGetIntArray("CfgVehicles " + p.ClassName + " itemSize", size);
    if (size.Count() == 2 && size[0] > 0 && size[0] <= 100 && size[1] > 0 && size[1] <= 100) p.Slots = size[0] * size[1];
   }
-  foreach (DDMPricePoint point: m_State.History) {
-   if (!point) continue;
-   DDMProduct historicProduct = FindProduct(point.ClassName);
+  foreach (DDMZonePricePoint zpp: m_State.ZoneHistory) {
+   if (!zpp) continue;
+   DDMProduct historicProduct = FindProduct(zpp.ClassName);
    if (!historicProduct) continue;
-   historicProduct.PriceHistory.Insert(point);
+   historicProduct.PriceHistory.Insert(new DDMPricePoint(zpp.ClassName, zpp.Price, zpp.Time));
    if (historicProduct.PriceHistory.Count() > DDMProtocol.MAX_HISTORY) historicProduct.PriceHistory.RemoveOrdered(0);
   }
   m_ZoneClasses.Clear();
@@ -112,6 +133,38 @@ class DDMServer {
   if (m_Config.DynamicDemand || m_Config.MarketIntelligence || m_Config.CommunityOrders)
    GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(EconomyTick, 60000, true);
   Print("[DDM] Ready");
+ }
+ protected bool MigrateV3ToV4() {
+  Print("[DDM] Migrating ledger v3 -> v4 (zone-aware stocks)");
+  if (!m_State.Stocks || m_State.Stocks.Count() == 0) return true;
+  int numZones = Math.Max(1, m_Config.Zones.Count());
+  for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
+   foreach (DDMStock st: m_State.Stocks) {
+    int count = st.Count;
+    int capacity = 0;
+    DDMProduct prod = FindProduct(st.ClassName);
+    if (prod) capacity = prod.Capacity;
+    if (zoneIndex < m_Config.Zones.Count()) {
+     DDMZone zone = m_Config.Zones[zoneIndex];
+     if (zone.InitialStockOverride >= 0) count = zone.InitialStockOverride;
+     if (zone.CapacityOverride > 0) capacity = zone.CapacityOverride;
+     count = Math.Clamp(count, 0, capacity);
+    }
+    m_State.ZoneStocks.Insert(new DDMZoneStock(zoneIndex, st.ClassName, count));
+   }
+  }
+  if (m_State.History && m_State.History.Count() > 0) {
+   foreach (DDMPricePoint pp: m_State.History) {
+    if (!pp) continue;
+    for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
+     m_State.ZoneHistory.Insert(new DDMZonePricePoint(zoneIndex, pp.ClassName, pp.Price, pp.Time));
+    }
+   }
+  }
+  m_State.Version = 4;
+  m_State.Stocks = new array<ref DDMStock>();
+  m_State.History = new array<ref DDMPricePoint>();
+  return Save();
  }
  protected void ExportCatalogProbe() {
   string input = "$profile:DDM_Market/CatalogProbe.json";
@@ -177,6 +230,8 @@ class DDMServer {
      if (cat == "" || cat.Length() > 40) return false;
      cat.ToLower(); if (cats.Find(cat) != -1) return false; cats.Insert(cat);
     }
+    if (zone.InitialStockOverride < -1 || zone.InitialStockOverride > 10000) return false;
+    if (zone.CapacityOverride < 0 || zone.CapacityOverride > 10000) return false;
    }
   }
   map<string, bool> seen = new map<string, bool>();
@@ -192,7 +247,6 @@ class DDMServer {
    if (p.MinBuy < 0 || p.MinBuy == 1 || p.MinBuy > DDMProtocol.MAX_PRICE || p.MaxBuy < 0 || p.MaxBuy > DDMProtocol.MAX_PRICE || p.SellPercent < 0 || p.SellPercent > 95) return false;
    if (p.BaseBuy < 10 || p.BaseBuy > 100000 || p.Capacity < 1 || p.Capacity > 10000 || p.InitialStock < 0 || p.InitialStock > p.Capacity) return false;
   }
-  // Detect typos in category filters before accepting a configuration.
   if (m_Config.Zones) {
    foreach (DDMZone trader: m_Config.Zones) {
     foreach (string allowed: trader.Categories) {
@@ -205,27 +259,44 @@ class DDMServer {
   return true;
  }
  protected bool ValidateState() {
-  if (!m_State || (m_State.Version != 1 && m_State.Version != 2 && m_State.Version != 3) || m_State.Revision < 1 || m_State.Revision > MAX_REVISION || m_State.Pending != "" || !m_State.Accounts || !m_State.Stocks) return false;
+  if (!m_State || m_State.Version < 3 || m_State.Version > 4 || m_State.Revision < 1 || m_State.Revision > MAX_REVISION || m_State.Pending != "" || !m_State.Accounts || !m_State.ZoneStocks) return false;
   if (!m_State.News || m_State.News.Count() > 24) return false;
-  if (m_State.Stocks.Count() != m_Config.Products.Count() || !m_State.History || !m_State.Orders || !m_State.Contributions || m_State.History.Count() > DDMProtocol.MAX_PRODUCTS * DDMProtocol.MAX_HISTORY || m_State.Orders.Count() > 1000 || m_State.Contributions.Count() > 10000) return false;
+  if (!m_State.History) m_State.History = new array<ref DDMPricePoint>();
+  if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>();
+  if (!m_State.Contributions) m_State.Contributions = new array<ref DDMContribution>();
+  if (!m_State.ZoneHistory) m_State.ZoneHistory = new array<ref DDMZonePricePoint>();
+  int expectedStockEntries = m_Config.Products.Count() * Math.Max(1, m_Config.Zones.Count());
+  if (m_State.ZoneStocks.Count() != expectedStockEntries) {
+   Print("[DDM] Zone stock count mismatch: expected " + expectedStockEntries.ToString() + ", got " + m_State.ZoneStocks.Count().ToString());
+   return false;
+  }
+  if (m_State.ZoneHistory.Count() > DDMProtocol.MAX_PRODUCTS * DDMProtocol.MAX_HISTORY * Math.Max(1, m_Config.Zones.Count()) || m_State.Orders.Count() > 1000 || m_State.Contributions.Count() > 10000) return false;
   map<string, bool> ids = new map<string, bool>();
   foreach (DDMAccount a: m_State.Accounts) {
    if (!a || a.Id == "" || a.Balance < 0 || a.Balance > DDMProtocol.MAX_MONEY || ids.Contains(a.Id)) return false;
    ids.Insert(a.Id, true);
   }
-  map<string, ref DDMStock> stocks = new map<string, ref DDMStock>();
-  foreach (DDMStock candidate: m_State.Stocks) {
-   if (!candidate || stocks.Contains(candidate.ClassName)) return false;
-   stocks.Insert(candidate.ClassName, candidate);
-  }
-  foreach (DDMProduct p: m_Config.Products) {
-   DDMStock stock = stocks.Get(p.ClassName);
-   if (!stock || stock.Count < 0 || stock.Count > p.Capacity) return false;
+  for (int zoneIndex = 0; zoneIndex < Math.Max(1, m_Config.Zones.Count()); zoneIndex++) {
+   map<string, ref DDMZoneStock> zoneStockMap = new map<string, ref DDMZoneStock>();
+   foreach (DDMZoneStock candidate: m_State.ZoneStocks) {
+    if (candidate.ZoneIndex != zoneIndex) continue;
+    if (!candidate || zoneStockMap.Contains(candidate.ClassName)) return false;
+    zoneStockMap.Insert(candidate.ClassName, candidate);
+   }
+   foreach (DDMProduct p: m_Config.Products) {
+    DDMZoneStock stock = zoneStockMap.Get(p.ClassName);
+    int capacity = p.Capacity;
+    if (zoneIndex < m_Config.Zones.Count() && m_Config.Zones[zoneIndex].CapacityOverride > 0) capacity = m_Config.Zones[zoneIndex].CapacityOverride;
+    if (!stock || stock.Count < 0 || stock.Count > capacity) return false;
+   }
   }
   return true;
  }
- protected DDMStock FindStock(string cls) {
-  return m_Stocks.Get(cls);
+ protected DDMZoneStock FindZoneStock(int zone, string cls) {
+  if (zone < 0) zone = 0;
+  map<string, ref DDMZoneStock> zoneMap = m_ZoneStocks.Get(zone);
+  if (!zoneMap) return null;
+  return zoneMap.Get(cls);
  }
  protected DDMProduct FindProduct(string cls) {
   return m_Products.Get(cls);
@@ -250,7 +321,6 @@ class DDMServer {
   }
   return true;
  }
- // -2 outside, -1 legacy single zone, otherwise index of nearest eligible trader.
  protected int ResolveZone(PlayerBase p) {
   if (!p || !p.IsAlive() || p.IsUnconscious()) return -2;
   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
@@ -376,8 +446,9 @@ class DDMServer {
    if (!p || !AllowsProduct(zone, p) || !EditorAllows(zone, cls, DDMProtocol.BUY) || player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Basket contains unavailable or unquoted item."); return; }
    int count = 0;
    if (planned.Contains(cls)) count = planned.Get(cls);
-   if (count >= p.Stock) { Reply(player, a, "Basket exceeds stock."); return; }
-   int price = EditorBuyPrice(zone, p, p.Stock - count);
+   int stock = GetZoneStock(zone, p);
+   if (count >= stock) { Reply(player, a, "Basket exceeds stock."); return; }
+   int price = EditorBuyPrice(zone, p, stock - count);
    planned.Set(cls, count + 1); prices.Insert(price); total += price;
    entry += " | " + cls + ":" + price.ToString();
   }
@@ -391,9 +462,11 @@ class DDMServer {
    if (created.GetHierarchyRootPlayer() != player) {
     m_Ready = false; Print("[DDM] Unexpected cart placement; manual reconciliation required"); Reply(player, null, "Market locked; contact admin."); return;
    }
-   a.Balance -= prices[i]; spent += prices[i]; product.Stock--; FindStock(product.ClassName).Count = product.Stock; delivered++;
+   a.Balance -= prices[i]; spent += prices[i];
+   DecrementZoneStock(zone, product, 1);
    ObserveTrade(product, a.Id, true);
    Print("[DDM] CART DELIVERED " + product.ClassName + " | " + prices[i].ToString());
+   delivered++;
   }
   if (delivered == 0) {
    if (!Cancel()) { Reply(player, null, "Storage error."); return; }
@@ -403,8 +476,9 @@ class DDMServer {
   Reply(player, a, string.Format("Purchased %1/%2 items for %3 credits. Undelivered items not charged.", delivered, cart.Count(), spent), delivered);
  }
  protected void Buy(PlayerBase player, DDMAccount a, DDMProduct p, int zone = -1) {
-  int price = EditorBuyPrice(zone, p, p.Stock);
-  if (p.Stock <= 0 || a.Balance < price) { Reply(player, a, "Not enough funds or stock."); return; }
+  int stock = GetZoneStock(zone, p);
+  int price = EditorBuyPrice(zone, p, stock);
+  if (stock <= 0 || a.Balance < price) { Reply(player, a, "Not enough funds or stock."); return; }
   if (!Begin("BUY", a, p, price)) { Reply(player, null, "Storage error."); return; }
   EntityAI created = player.GetInventory().CreateInInventory(p.ClassName);
   if (!created) {
@@ -414,14 +488,15 @@ class DDMServer {
   if (created.GetHierarchyRootPlayer() != player) {
    m_Ready = false; Print("[DDM] Unexpected item placement; pending trade requires review"); Reply(player, null, "Market locked; contact admin."); return;
   }
-  a.Balance -= price; p.Stock--; FindStock(p.ClassName).Count = p.Stock;
+  a.Balance -= price; DecrementZoneStock(zone, p, 1);
   ObserveTrade(p, a.Id, true);
   if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
   Reply(player, a, "Purchased " + p.Label);
  }
  protected void Sell(PlayerBase player, DDMAccount a, DDMProduct p, int zone = -1) {
-  int price = EditorSellPrice(zone, p, Math.Min(p.Stock + 1, p.Capacity));
-  if (price < 1 || p.Stock >= EditorCapacity(zone, p) || a.Balance > DDMProtocol.MAX_MONEY - price) { Reply(player, a, "Stock or wallet limit."); return; }
+  int nextStock = Math.Min(GetZoneStock(zone, p) + 1, EditorCapacity(zone, p));
+  int price = EditorSellPrice(zone, p, nextStock);
+  if (price < 1 || GetZoneStock(zone, p) >= EditorCapacity(zone, p) || a.Balance > DDMProtocol.MAX_MONEY - price) { Reply(player, a, "Stock or wallet limit."); return; }
   ItemBase item = ItemBase.Cast(player.GetItemInHands());
   if (!item || item.GetType() != p.ClassName || item.GetHierarchyRootPlayer() != player || item.GetHealthLevel() != GameConstants.STATE_PRISTINE) {
    Reply(player, a, "Hold the exact pristine item in your hands."); return;
@@ -444,13 +519,40 @@ class DDMServer {
    return;
   }
   m_SaleAccount.Balance += m_SalePrice;
-  m_SaleProduct.Stock++;
-  FindStock(m_SaleProduct.ClassName).Count = m_SaleProduct.Stock;
+  IncrementZoneStock(zone, m_SaleProduct, 1);
   ObserveTrade(m_SaleProduct, m_SaleAccount.Id, false);
   if (m_Config.CommunityOrders) ContributeOrder(m_SaleProduct, m_SaleAccount);
-  if (Finish()) {  if (player) Reply(player, m_SaleAccount, "Sold " + m_SaleProduct.Label); }
+  if (Finish()) { if (player) Reply(player, m_SaleAccount, "Sold " + m_SaleProduct.Label); }
   else { if (player) Reply(player, null, "Storage error; contact admin."); }
   m_SalePlayer = null; m_SaleAccount = null; m_SaleProduct = null;
+ }
+ protected int GetZoneStock(int zone, DDMProduct product) {
+  if (zone < 0) zone = 0;
+  DDMZoneStock zs = FindZoneStock(zone, product.ClassName);
+  if (zs) return zs.Count;
+  return 0;
+ }
+ protected void IncrementZoneStock(int zone, DDMProduct product, int delta) {
+  if (zone < 0) zone = 0;
+  DDMZoneStock zs = FindZoneStock(zone, product.ClassName);
+  if (zs) {
+   zs.Count += delta;
+   int capacity = EditorCapacity(zone, product);
+   if (zs.Count > capacity) zs.Count = capacity;
+   foreach (DDMZoneStock stateEntry: m_State.ZoneStocks) {
+    if (stateEntry.ZoneIndex == zone && stateEntry.ClassName == product.ClassName) { stateEntry.Count = zs.Count; break; }
+   }
+  }
+ }
+ protected void DecrementZoneStock(int zone, DDMProduct product, int delta) {
+  if (zone < 0) zone = 0;
+  DDMZoneStock zs = FindZoneStock(zone, product.ClassName);
+  if (zs) {
+   zs.Count = Math.Max(0, zs.Count - delta);
+   foreach (DDMZoneStock stateEntry: m_State.ZoneStocks) {
+    if (stateEntry.ZoneIndex == zone && stateEntry.ClassName == product.ClassName) { stateEntry.Count = zs.Count; break; }
+   }
+  }
  }
  protected void Reply(PlayerBase player, DDMAccount a, string status, int cartDelivered = 0) {
   if (!player || !player.GetIdentity()) return;
@@ -526,9 +628,10 @@ class DDMServer {
     if (change > 0) trend = 1;
     else if (change < 0) trend = -1;
    }
-   int offerBuy = EditorBuyPrice(zone, p, p.Stock);
-   int offerSell = EditorSellPrice(zone, p, Math.Min(p.Stock + 1, p.Capacity));
-   rpc.Write(offerBuy); rpc.Write(offerSell); rpc.Write(p.Stock); rpc.Write(p.Capacity); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
+   int stock = GetZoneStock(zone, p);
+   int offerBuy = EditorBuyPrice(zone, p, stock);
+   int offerSell = EditorSellPrice(zone, p, Math.Min(stock + 1, EditorCapacity(zone, p)));
+   rpc.Write(offerBuy); rpc.Write(offerSell); rpc.Write(stock); rpc.Write(EditorCapacity(zone, p)); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
    DDMInventoryRow ownedRow = inventoryByClass.Get(p.ClassName);
    int carriedCount = 0;
    int sellable = 0;
@@ -538,7 +641,7 @@ class DDMServer {
    bool itemBuy = allowBuy && EditorAllows(zone, p.ClassName, DDMProtocol.BUY);
    bool itemSell = allowSell && EditorAllows(zone, p.ClassName, DDMProtocol.SELL);
    int tradeCapacity = EditorCapacity(zone, p);
-   if (!itemSell || p.Stock >= tradeCapacity) sellable = 0;
+   if (!itemSell || stock >= tradeCapacity) sellable = 0;
    rpc.Write(p.Slots); rpc.Write(carriedCount); rpc.Write(sellable); rpc.Write(historyCount);
    rpc.Write(itemBuy); rpc.Write(itemSell); rpc.Write(tradeCapacity);
    rpc.Write(p.BuyFloor()); rpc.Write(p.BuyCeiling()); rpc.Write(stableBuy);
@@ -560,7 +663,7 @@ class DDMServer {
    DDMProduct product = FindProduct(cls); if (!product || !AllowsProduct(zone, product) || !EditorAllows(zone, cls, DDMProtocol.SELL) || IsProtected(cls)) { Reply(player, account, "Protected or unavailable item selected."); return; }
    ItemBase candidate = null;
    foreach (EntityAI entry: entries) { ItemBase item = ItemBase.Cast(entry); if (!item || item.GetType() != cls || selected.Find(item) != -1 || !CanSellFromCargo(player, item)) continue; candidate = item; break; }
-   int nextStock = product.Stock + planned.Get(cls) + 1;
+   int nextStock = GetZoneStock(zone, product) + planned.Get(cls) + 1;
    if (!candidate || nextStock > EditorCapacity(zone, product)) { Reply(player, account, "Selected loot changed or cannot be sold safely."); return; }
    int price = EditorSellPrice(zone, product, nextStock);
    if (price < 1) { Reply(player, account, "No sale value."); return; }
@@ -589,8 +692,7 @@ class DDMServer {
   int paid = 0;
   for (int i = 0; i < m_BulkClasses.Count(); i++) {
    DDMProduct saleProduct = FindProduct(m_BulkClasses[i]);
-   saleProduct.Stock++;
-   FindStock(saleProduct.ClassName).Count++;
+   IncrementZoneStock(zone, saleProduct, 1);
    paid += m_BulkPrices[i];
    ObserveTrade(saleProduct, m_BulkAccount.Id, false);
   }
@@ -621,7 +723,11 @@ class DDMServer {
  protected int ProductSortScore(DDMProduct product, int sort) {
   if (sort == 1) return 100 - ProductDemand(product);
   if (sort == 2) {
-   if (product.Stock >= product.Capacity) return DDMProtocol.MAX_PRICE;
+   int stock = 0;
+   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+    foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+   } else stock = product.Stock;
+   if (stock >= product.Capacity) return DDMProtocol.MAX_PRICE;
    return DDMProtocol.MAX_PRICE - product.SellPrice() / product.Slots;
   }
   return product.BuyPrice();
@@ -750,7 +856,8 @@ class DDMServer {
    foreach (DDMProduct product: m_Config.Products) {
     if (!AllowsProduct(zone, product)) continue;
     int score = product.DemandScore();
-    if (product.Stock < product.Capacity && !IsProtected(product.ClassName)) {
+    int stock = GetZoneStock(zone, product);
+    if (stock < EditorCapacity(zone, product) && !IsProtected(product.ClassName)) {
      InsertLeader(hot, heat, product, score);
      int payout = product.SellPrice();
      DDMOrder order = ActiveOrder(product.ClassName);
@@ -837,7 +944,11 @@ class DDMServer {
   DDMDemandStats stats = product.Stats;
   int now = DDMPrice.UtcMinute();
   Decay(stats, now);
-  if (product.Stock * 4 <= product.Capacity) {
+  int stock = 0;
+  if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+   foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+  } else stock = product.Stock;
+  if (stock * 4 <= product.Capacity) {
    if (stats.ShortageSince <= 0) stats.ShortageSince = now;
   } else stats.ShortageSince = 0;
   if (!purchase) {
@@ -865,15 +976,19 @@ class DDMServer {
    DDMDemandStats stats = product.Stats;
    if (stats.Price > 0 && now - stats.PriceTime < cfg.PriceInterval) continue;
    Decay(stats, now);
-   int scarcity = 100 - product.Stock * 100 / product.Capacity;
+   int stock = 0;
+   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+    foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+   } else stock = product.Stock;
+   int scarcity = 100 - stock * 100 / product.Capacity;
    int activity = Math.Clamp(50 + (stats.RecentBuy - stats.RecentSell) * 50 / product.Capacity, 0, 100);
    int diversity = Math.Min(100, stats.Buyers.Count() * 20);
-   if (product.Stock * 4 <= product.Capacity && stats.ShortageSince <= 0) stats.ShortageSince = now;
+   if (stock * 4 <= product.Capacity && stats.ShortageSince <= 0) stats.ShortageSince = now;
    int shortage = 0;
    if (stats.ShortageSince > 0) shortage = Math.Clamp((now - stats.ShortageSince) * 100 / cfg.WindowMinutes, 0, 100);
    int previousScore = stats.Score;
    stats.Score = (scarcity * cfg.StockWeight + activity * cfg.TurnoverWeight + diversity * cfg.BuyerWeight + shortage * cfg.ShortageWeight) / 100;
-   int target = DDMPrice.At(product.BaseBuy, product.Stock, product.Capacity) + product.BaseBuy * (stats.Score - 50) * cfg.ScorePriceImpact / 10000;
+   int target = DDMPrice.At(product.BaseBuy, stock, product.Capacity) + product.BaseBuy * (stats.Score - 50) * cfg.ScorePriceImpact / 10000;
    target = Math.Clamp(target, product.BuyFloor(), product.BuyCeiling());
    if (stats.Price > 0) {
     int step = Math.Max(1, stats.Price * cfg.MaxStepPercent / 100);
@@ -900,13 +1015,16 @@ class DDMServer {
    point.Time = now;
    product.PriceHistory.Insert(point);
    if (product.PriceHistory.Count() > DDMProtocol.MAX_HISTORY) product.PriceHistory.RemoveOrdered(0);
+   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+    for (int zoneIndex = 0; zoneIndex < m_Config.Zones.Count(); zoneIndex++) {
+     m_State.ZoneHistory.Insert(new DDMZonePricePoint(zoneIndex, product.ClassName, product.BuyPrice(), now));
+    }
+   } else {
+    m_State.ZoneHistory.Insert(new DDMZonePricePoint(0, product.ClassName, product.BuyPrice(), now));
+   }
    changed = true;
   }
   if (!changed) return false;
-  m_State.History.Clear();
-  foreach (DDMProduct historicProduct: m_Config.Products) {
-   foreach (DDMPricePoint historicPoint: historicProduct.PriceHistory) m_State.History.Insert(historicPoint);
-  }
   if (save && !Save(false)) m_Ready = false;
   return true;
  }
@@ -942,6 +1060,10 @@ class DDMServer {
   foreach (DDMProduct product: m_Config.Products) {
    if (product.Stock >= product.Capacity || IsProtected(product.ClassName) || ActiveOrder(product.ClassName)) continue;
    int score = product.DemandScore();
+   int stock = 0;
+   if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+    foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+   } else stock = product.Stock;
    if (score < m_Config.OrderMinDemand || score <= bestScore) continue;
    chosen = product;
    bestScore = score;
@@ -950,7 +1072,11 @@ class DDMServer {
   DDMOrder order = new DDMOrder();
   order.Id = "DDM-" + m_State.Revision.ToString() + "-" + now.ToString();
   order.ClassName = chosen.ClassName;
-  order.Target = Math.Min(m_Config.OrderTarget, chosen.Capacity - chosen.Stock);
+  int totalStock = 0;
+  if (m_Config.Zones && m_Config.Zones.Count() > 0) {
+   foreach (DDMZone z: m_Config.Zones) totalStock += GetZoneStock(m_Config.Zones.Find(z), chosen);
+  } else totalStock = chosen.Stock;
+  order.Target = Math.Min(m_Config.OrderTarget, chosen.Capacity - totalStock);
   order.ContributionLimit = Math.Min(order.Target, m_Config.OrderMaxContribution);
   order.Reward = Math.Min(m_Config.OrderRewardPerItem, RewardCeiling(chosen));
   order.Reward = Math.Min(order.Reward, m_Config.OrderBudget / order.Target);
@@ -969,7 +1095,6 @@ class DDMServer {
   if (RecordHistory(false)) changed = true; if (EnsureCommunityOrder()) changed = true;
   if (changed) { m_State.Revision++; if (!Save()) m_Ready = false; }
  }
-
 
  // Runtime trader editor, with the same state and journal as regular trading.
 
@@ -1046,7 +1171,6 @@ class DDMServer {
   DDMProduct product = FindProduct(rule.ClassName);
   if (rule.MaxStock > product.Capacity || rule.InitialStock < -1 || rule.InitialStock > product.Capacity) return false;
   if (rule.MaxStock > 0 && rule.InitialStock > rule.MaxStock) return false;
-  // A zone override cannot undercut the global floor. A payout may only lower current proceeds.
   if (rule.BuyPrice > 0 && rule.BuyPrice < product.BuyFloor()) return false;
   return true;
  }
@@ -1260,6 +1384,9 @@ class DDMServer {
    DDMTraderRule rule = trader.Index.Get(product.ClassName);
    if (rule && rule.MaxStock > 0) return Math.Min(product.Capacity, rule.MaxStock);
   }
+  if (zone >= 0 && zone < m_Config.Zones.Count() && m_Config.Zones[zone].CapacityOverride > 0) {
+   return Math.Min(product.Capacity, m_Config.Zones[zone].CapacityOverride);
+  }
   return product.Capacity;
  }
 
@@ -1431,9 +1558,21 @@ class DDMServer {
   if (!JsonFileLoader<DDMEditorItems>.SaveFile(EDITOR_ITEMS, catalog, error)) { m_Ready = false; return false; }
   m_Config.Products.Insert(product);
   m_Products.Insert(cls, product);
-  DDMStock stock = new DDMStock(cls, product.InitialStock);
-  m_State.Stocks.Insert(stock);
-  m_Stocks.Insert(cls, stock);
+  int numZones = Math.Max(1, m_Config.Zones.Count());
+  for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
+   int zoneInitial = initial;
+   int zoneCapacity = capacity;
+   if (zoneIndex < m_Config.Zones.Count()) {
+    DDMZone zone = m_Config.Zones[zoneIndex];
+    if (zone.InitialStockOverride >= 0) zoneInitial = zone.InitialStockOverride;
+    if (zone.CapacityOverride > 0) zoneCapacity = zone.CapacityOverride;
+    zoneInitial = Math.Clamp(zoneInitial, 0, zoneCapacity);
+   }
+   DDMStock stock = new DDMStock(cls, zoneInitial);
+   m_State.ZoneStocks.Insert(new DDMZoneStock(zoneIndex, cls, zoneInitial));
+   if (!m_ZoneStocks.Contains(zoneIndex)) m_ZoneStocks.Insert(zoneIndex, new map<string, ref DDMZoneStock>());
+   m_ZoneStocks.Get(zoneIndex).Insert(cls, m_State.ZoneStocks[m_State.ZoneStocks.Count() - 1]);
+  }
   if (m_Config.DynamicDemand) {
    product.Stats = new DDMDemandStats();
    product.Stats.ClassName = cls;
@@ -1509,22 +1648,22 @@ class DDMServer {
      candidate.Rules[i] = EditorRuleWithEnabled(previousRule.ClassName, previousRule, request.Enabled);
     }
     } else {
-     map<string, ref DDMTraderRule> changedRules = new map<string, ref DDMTraderRule>();
-     foreach (DDMTraderRule row: candidate.Rules) changedRules.Set(row.ClassName, row);
-     string requestedCategory = request.Category;
-     requestedCategory.ToLower();
-     bool matchedCategory = false;
-     foreach (DDMProduct product: m_Config.Products) {
-      string productCategory = product.Category;
-      productCategory.ToLower();
-      if (productCategory != requestedCategory) continue;
-      matchedCategory = true;
-      changedRules.Set(product.ClassName, EditorRuleWithEnabled(product.ClassName, trader.Index.Get(product.ClassName), request.Enabled));
-     }
-     if (!matchedCategory) { EditorReply(player, sender, request, "No items in that category."); return; }
-    candidate.Rules.Clear();
-    foreach (string clsKey, DDMTraderRule changedRule: changedRules) candidate.Rules.Insert(changedRule);
-   }
+    map<string, ref DDMTraderRule> changedRules = new map<string, ref DDMTraderRule>();
+    foreach (DDMTraderRule row: candidate.Rules) changedRules.Set(row.ClassName, row);
+    string requestedCategory = request.Category;
+    requestedCategory.ToLower();
+    bool matchedCategory = false;
+    foreach (DDMProduct product: m_Config.Products) {
+     string productCategory = product.Category;
+     productCategory.ToLower();
+     if (productCategory != requestedCategory) continue;
+     matchedCategory = true;
+     changedRules.Set(product.ClassName, EditorRuleWithEnabled(product.ClassName, trader.Index.Get(product.ClassName), request.Enabled));
+    }
+    if (!matchedCategory) { EditorReply(player, sender, request, "No items in that category."); return; }
+   candidate.Rules.Clear();
+   foreach (string clsKey, DDMTraderRule changedRule: changedRules) candidate.Rules.Insert(changedRule);
+  }
   } else if (request.Op == DDMEditorProtocol.RULE || request.Op == DDMEditorProtocol.HANDS || request.Op == DDMEditorProtocol.CLASSNAME) {
    string cls = request.ClassName;
    if (request.Op == DDMEditorProtocol.HANDS) {
@@ -1591,7 +1730,7 @@ class DDMServer {
     if (request.Filter != "" && m_SearchKeys.Get(product.ClassName).IndexOf(request.Filter) < 0) continue;
     string group = product.Category;
     group.ToLower();
-    if (category != "" && category != group) continue;
+    if (category != "" && category != group) continue.
     if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(product);
     total++;
    }
@@ -1599,7 +1738,7 @@ class DDMServer {
   rpc.Write(request.Page); rpc.Write(total); rpc.Write(pageItems.Count());
   foreach (DDMProduct listing: pageItems) {
    rpc.Write(listing.ClassName); rpc.Write(listing.Label); rpc.Write(listing.Category);
-   rpc.Write(listing.BaseBuy); rpc.Write(listing.Stock); rpc.Write(listing.Capacity);
+   rpc.Write(listing.BaseBuy); rpc.Write(GetZoneStock(selected.Zone, listing)); rpc.Write(EditorCapacity(selected.Zone, listing));
    DDMTraderRule policy = selected.Index.Get(listing.ClassName);
    if (!policy) {
     policy = new DDMTraderRule();

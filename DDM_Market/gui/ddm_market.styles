@@ -112,6 +112,25 @@
             </State>
         </Style>
     </Widget>
+    <Widget Name="ButtonWidget">
+        <Style Name="Empty" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="Center" Image="fill_normal" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="Center" Image="fill_active" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="Center" Image="fill_disabled" />
+            </State>
+        </Style>
+    </Widget>
     <Widget Name="PanelWidget">
         <Style Name="DDMPanel" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">

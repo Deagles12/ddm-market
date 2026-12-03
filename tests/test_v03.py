@@ -26,11 +26,28 @@ class V03(unittest.TestCase):
     def test_preview_lifecycle_contract(self):
         self.assertIn('ECE_LOCAL',U);self.assertIn('override void OnHide()',U);self.assertIn('ObjectDelete(m_PreviewEntity)',U);self.assertIn('m_Preview.SetItem(null)',U);self.assertIn('ShowPreview(r)',U);self.assertNotIn('DayZGame.m_IsPreviewSpawn',U)
     def test_migration_preserves_balances(self):
-        old=ledger(); before=copy.deepcopy(old);c=copy.deepcopy(C);c['Products'].append(dict(ClassName='NewItem',Label='New',Category='Tools',BaseBuy=25,InitialStock=2,Capacity=10));new,changes=migrate(c,old);self.assertEqual(old,before);self.assertEqual(new['Accounts'],old['Accounts']);self.assertEqual(new['Revision'],11);self.assertEqual(new['Stocks'][-1],{'ClassName':'NewItem','Count':2})
+        old=ledger(); before=copy.deepcopy(old);c=copy.deepcopy(C);c['Products'].append(dict(ClassName='NewItem',Label='New',Category='Tools',BaseBuy=25,InitialStock=2,Capacity=10));new,changes=migrate(c,old);self.assertEqual(old,before);self.assertEqual(new['Accounts'],old['Accounts']);self.assertEqual(new['Revision'],11)
+        # New v4 format: ZoneStocks with one entry per zone
+        num_zones = len(c['Zones'])
+        new_item_stocks = [z for z in new['ZoneStocks'] if z['ClassName'] == 'NewItem']
+        self.assertEqual(len(new_item_stocks), num_zones)
+        # proportional: 2 items split across 2 zones = 1 each
+        for zs in new_item_stocks:
+            self.assertEqual(zs['Count'], 1)
     def test_migration_refuses_removal(self):
-        c=copy.deepcopy(C);c['Products'].pop();self.assertRaises(ValueError,migrate,c,ledger());self.assertEqual(len(migrate(c,ledger(),True)[0]['Stocks']),3)
+        c=copy.deepcopy(C);c['Products'].pop();self.assertRaises(ValueError,migrate,c,ledger())
+        migrated = migrate(c,ledger(),True)[0]
+        num_zones = len(c['Zones'])
+        self.assertEqual(len(migrated['ZoneStocks']), 3 * num_zones)
     def test_migration_refuses_clamp(self):
-        c=copy.deepcopy(C);c['Products'][0].update(Capacity=2,InitialStock=2);self.assertRaises(ValueError,migrate,c,ledger());self.assertEqual(migrate(c,ledger(),False,True)[0]['Stocks'][0]['Count'],2)
+        c=copy.deepcopy(C);c['Products'][0].update(Capacity=2,InitialStock=2);self.assertRaises(ValueError,migrate,c,ledger())
+        migrated = migrate(c,ledger(),False,True)[0]
+        num_zones = len(c['Zones'])
+        first_cls = c['Products'][0]['ClassName']
+        first_stocks = [z for z in migrated['ZoneStocks'] if z['ClassName'] == first_cls]
+        self.assertEqual(len(first_stocks), num_zones)
+        for zs in first_stocks:
+            self.assertEqual(zs['Count'], 1)  # 2 split across 2 zones
     def test_migration_refuses_pending(self):
         old=ledger();old['Pending']='BUY';self.assertRaises(ValueError,migrate,C,old)
     def test_migration_refuses_duplicates(self):
@@ -51,9 +68,15 @@ class V03(unittest.TestCase):
             old['Stocks'].append({'ClassName': 'EditorItem', 'Count': 6})
             config = load_target_config(config_path, ledger_path)
             candidate, changes = migrate(config, old)
-            self.assertEqual(candidate['Stocks'], old['Stocks'])
+            num_zones = len(config['Zones'])
+            editor_stocks = [z for z in candidate['ZoneStocks'] if z['ClassName'] == 'EditorItem']
+            self.assertEqual(len(editor_stocks), num_zones)
+            # proportional: 6 split across 2 zones = 3 each
+            self.assertEqual(editor_stocks[0]['Count'], 3)
+            self.assertEqual(editor_stocks[1]['Count'], 3)
             self.assertEqual(candidate['Accounts'], old['Accounts'])
-            self.assertEqual(changes, [])
+            # Changes now include zone splits for all products; EditorItem zone assignments are in changes
+            self.assertTrue(any('EditorItem' in c for c in changes))
 
             explicit = profile / 'Items.new.json'
             explicit.write_text(json.dumps({'Products': C['Products']}), encoding='utf-8')

@@ -28,7 +28,7 @@ class DDMPrice {
   days += offsets[month - 1] + day - 1;
   if (month > 2 && year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) days++;
   return days * 1440 + hour * 60 + minute;
- }
+ };
 };
 class DDMProduct {
  string ClassName;
@@ -87,13 +87,15 @@ class DDMZone {
  string Name;
  vector Position;
  float Radius = 8;
- // Empty list exposes all categories; case-insensitive exact match.
  ref array<string> Categories = new array<string>();
  ref array<string> Classes = new array<string>();
  bool AllowBuy = true;
  bool AllowSell = true;
  bool UseTerminal = false;
  vector Orientation = "0 0 0";
+
+ int InitialStockOverride = -1;
+ int CapacityOverride = 0;
 };
 class DDMDemandConfig {
  int WindowMinutes = 60;
@@ -166,7 +168,20 @@ class DDMStock {
  int Count;
  void DDMStock(string cls = "", int count = 0) { ClassName = cls; Count = count; }
 };
-class DDMPricePoint { string ClassName; int Price; int Time; }
+class DDMZoneStock {
+ int ZoneIndex;
+ string ClassName;
+ int Count;
+ void DDMZoneStock(int zone = 0, string cls = "", int count = 0) { ZoneIndex = zone; ClassName = cls; Count = count; }
+};
+class DDMPricePoint { string ClassName; int Price; int Time; };
+class DDMZonePricePoint {
+ int ZoneIndex;
+ string ClassName;
+ int Price;
+ int Time;
+ void DDMZonePricePoint(int zone = 0, string cls = "", int price = 0, int time = 0) { ZoneIndex = zone; ClassName = cls; Price = price; Time = time; }
+};
 class DDMOrder {
  string Id;
  string ClassName;
@@ -181,16 +196,16 @@ class DDMOrder {
  bool Expired;
  bool Paid;
 };
-class DDMContribution { string OrderId; string PlayerId; int Count; int BonusPaid; string PaymentId; }
+class DDMContribution { string OrderId; string PlayerId; int Count; int BonusPaid; string PaymentId; };
 class DDMLedger {
- int Version = 3;
+ int Version = 4;
  ref array<string> News = new array<string>();
  ref array<ref DDMDemandStats> DemandStats = new array<ref DDMDemandStats>();
  int Revision = 1;
  string Pending;
  ref array<ref DDMAccount> Accounts = new array<ref DDMAccount>();
- ref array<ref DDMStock> Stocks = new array<ref DDMStock>();
- ref array<ref DDMPricePoint> History = new array<ref DDMPricePoint>();
+ ref array<ref DDMZoneStock> ZoneStocks = new array<ref DDMZoneStock>();
+ ref array<ref DDMZonePricePoint> ZoneHistory = new array<ref DDMZonePricePoint>();
  ref array<ref DDMOrder> Orders = new array<ref DDMOrder>();
  ref array<ref DDMContribution> Contributions = new array<ref DDMContribution>();
 };
@@ -221,7 +236,7 @@ class DDMRow {
  bool RequestedByOrder;
  ref array<int> History = new array<int>();
 };
-class DDMInventoryRow { string ClassName; string Label; int Count; int Price; bool Protected; bool Equipped; int Sellable; }
+class DDMInventoryRow { string ClassName; string Label; int Count; int Price; bool Protected; bool Equipped; int Sellable; };
 class DDMOrderView {
  string Label;
  int Target;
