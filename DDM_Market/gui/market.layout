@@ -2,7 +2,7 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
  {
   PanelWidgetClass Backdrop { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
   TextWidgetClass Title { position 0.020833 0.021739 size 0.692708 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM Market" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 26 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-  TextWidgetClass Balance { position 0.728125 0.021739 size 0.192708 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-- CR" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" right "text valign" center color 1 1 1 1 ignorepointer 1 }
+  TextWidgetClass Balance { position 0.728125 0.021739 size 0.192708 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-- CR" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" right "text valign" center color 0.96 0.77 0.32 1 ignorepointer 1 }
   ButtonWidgetClass Refresh { position 0.931250 0.028986 size 0.021875 0.047101 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
    {
     ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:refresh" ignorepointer 1 }
@@ -36,12 +36,12 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
     PanelWidgetClass FavoritesViewActive { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
     TextWidgetClass FavoritesViewLabel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Favorites" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" center "text valign" center color 1 1 1 1 ignorepointer 1 }
    } }
-  ImageWidgetClass HeaderRule { position 0.020833 0.190217 size 0.958333 0.003623 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" ignorepointer 1 }
+  ImageWidgetClass HeaderRule { position 0.020833 0.190217 size 0.958333 0.003623 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" color 0.95 0.71 0.27 1 ignorepointer 1 }
   ImageWidgetClass FooterRule { position 0.020833 0.851449 size 0.958333 0.003623 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" ignorepointer 1 }
   FrameWidgetClass TradePanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
    {
     PanelWidgetClass CategoryPanel { position 0.020833 0.210145 size 0.172917 0.619565 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
-    TextWidgetClass CategoryHeader { position 0.033333 0.226449 size 0.145833 0.045290 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Categories" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.76 0.78 0.8 1 ignorepointer 1 }
+    TextWidgetClass CategoryHeader { position 0.033333 0.226449 size 0.145833 0.045290 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Categories" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
     ButtonWidgetClass Category0 { position 0.031250 0.282609 size 0.152083 0.056159 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Category0Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
@@ -92,7 +92,7 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
      } }
     ImageWidgetClass SearchGlyph { position 0.205208 0.222826 size 0.022917 0.039855 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:search" ignorepointer 1 }
     EditBoxWidgetClass Search { position 0.233333 0.210145 size 0.394792 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 }
-    TextWidgetClass SearchHint { position 0.243750 0.210145 size 0.376042 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Search items" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.65 0.67 0.70 1 ignorepointer 1 }
+    TextWidgetClass SearchHint { position 0.243750 0.210145 size 0.376042 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Search items" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.45 0.49 0.57 1 ignorepointer 1 }
     ButtonWidgetClass Sort { position 0.635417 0.210145 size 0.039583 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       ImageWidgetClass Glyph { position 0 0 size 22 22 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 halign center_ref valign center_ref image0 "set:ddm_icons image:sort" ignorepointer 1 }
@@ -107,42 +107,42 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
       PanelWidgetClass Card0Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph0 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle0 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice0 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice0 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     ButtonWidgetClass Card1 { position 0.468750 0.293478 size 0.252083 0.15 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Card1Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph1 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle1 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice1 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice1 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     ButtonWidgetClass Card2 { position 0.206250 0.447464 size 0.252083 0.15 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Card2Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph2 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle2 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice2 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice2 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     ButtonWidgetClass Card3 { position 0.468750 0.447464 size 0.252083 0.15 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Card3Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph3 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle3 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice3 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice3 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     ButtonWidgetClass Card4 { position 0.206250 0.601449 size 0.252083 0.15 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Card4Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph4 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle4 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice4 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice4 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     ButtonWidgetClass Card5 { position 0.468750 0.601449 size 0.252083 0.15 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
      {
       PanelWidgetClass Card5Active { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMActive visible 0 ignorepointer 1 }
       ImageWidgetClass CardGlyph5 { position 0.049587 0.015 size 0.099174 0.09 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:preview" ignorepointer 1 }
       TextWidgetClass CardTitle5 { position 0.185950 0.105263 size 0.776860 0.421053 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 20 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-      TextWidgetClass CardPrice5 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.77 0.80 0.83 1 ignorepointer 1 }
+      TextWidgetClass CardPrice5 { position 0.185950 0.513158 size 0.731405 0.381579 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
      } }
     TextWidgetClass EmptyCatalog { position 0.207292 0.300725 size 0.512500 0.416667 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "No matching items" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" center "text valign" center color 1 1 1 1 ignorepointer 1 }
     ButtonWidgetClass Prev { position 0.206250 0.760870 size 0.043750 0.063406 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
@@ -279,7 +279,7 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
         ImageWidgetClass MetricGlyph { position 0 0 size 22 22 hexactpos 1 vexactpos 1 hexactsize 1 vexactsize 1 ignorepointer 1 }
         TextWidgetClass MetricNumber { position 24 0 size .68 1 hexactpos 1 vexactpos 0 hexactsize 0 vexactsize 0 font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text valign" center ignorepointer 1 }
        } }
-      TextWidgetClass History { position 0.050420 0.827485 size 0.903361 0.055556 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.75 0.77 0.8 1 ignorepointer 1 }
+      TextWidgetClass History { position 0.050420 0.827485 size 0.903361 0.055556 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
       ButtonWidgetClass Buy { position 0.046218 0.900585 size 0.436975 0.073099 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
        {
         TextWidgetClass BuyLabel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Buy" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" center "text valign" center color 1 1 1 1 ignorepointer 1 }
@@ -326,6 +326,6 @@ FrameWidgetClass DDMRoot { position 0.089844 0.116667 size 0.820312 0.766667 hex
       TextWidgetClass SellBulkLabel { position 0.200000 0.000000 size 0.800000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Sell loot" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
      } }
    } }
-  TextWidgetClass Status { position 0.020833 0.938406 size 0.632292 0.041667 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Connecting..." font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" left "text valign" center color 0.76 0.78 0.81 1 ignorepointer 1 }
-  TextWidgetClass HoverHint { position 0.651042 0.938406 size 0.328125 0.041667 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" right "text valign" center color 0.79 0.81 0.83 1 ignorepointer 1 }
+  TextWidgetClass Status { position 0.020833 0.938406 size 0.632292 0.041667 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Connecting..." font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" left "text valign" center color 0.58 0.63 0.71 1 ignorepointer 1 }
+  TextWidgetClass HoverHint { position 0.651042 0.938406 size 0.328125 0.041667 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" right "text valign" center color 0.45 0.49 0.57 1 ignorepointer 1 }
  } }

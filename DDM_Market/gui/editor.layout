@@ -1,7 +1,7 @@
   FrameWidgetClass Root { position 0.04 0.075 size 0.92 0.85 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
  {
-  ImageWidgetClass Backdrop { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 color 0 0 0 1 ignorepointer 1 }
-  TextWidgetClass Title { position 0.025 0.018 size 0.6 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM MARKET / EDITOR" color 1 1 1 1 ignorepointer 1 }
+  PanelWidgetClass Backdrop { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+  TextWidgetClass Title { position 0.025 0.018 size 0.6 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM MARKET / EDITOR" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 26 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
   ButtonWidgetClass Close { position 0.86 0.025 size 0.115 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
    {
     ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:close" ignorepointer 1 }
