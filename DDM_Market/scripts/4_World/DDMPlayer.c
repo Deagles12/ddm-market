@@ -147,10 +147,10 @@ modded class PlayerBase {
     }
     DDMClientSnapshot = snap; DDMClientRevision++;
     DDMLastFullSnapshotRev = 0;
-    DDMCategoriesRev = snap.Categories.Count() > 0 ? 1 : 0;
-    DDMBulletinRev = snap.Bulletin.Count() > 0 ? 1 : 0;
-    DDMOrdersRev = snap.Orders.Count() > 0 ? 1 : 0;
-    DDMInventoryRev = snap.Inventory.Count() > 0 ? 1 : 0;
+    if (snap.Categories.Count() > 0) DDMCategoriesRev = 1; else DDMCategoriesRev = 0;
+    if (snap.Bulletin.Count() > 0) DDMBulletinRev = 1; else DDMBulletinRev = 0;
+    if (snap.Orders.Count() > 0) DDMOrdersRev = 1; else DDMOrdersRev = 0;
+    if (snap.Inventory.Count() > 0) DDMInventoryRev = 1; else DDMInventoryRev = 0;
     DDMCatalogRev = 0;
     DDMAwaitingDelta = false;
     return;
@@ -163,7 +163,7 @@ modded class PlayerBase {
     
     int changedCount;
     if (!ctx.Read(changedCount) || changedCount < 0 || changedCount > DDMProtocol.MAX_ROWS) return;
-    for (int i = 0; i < changedCount; i++) {
+    for (int i2 = 0; i2 < changedCount; i2++) {
      DDMDynamicRowDelta rowDelta = new DDMDynamicRowDelta();
      if (!ctx.Read(rowDelta.ClassName) || !ctx.Read(rowDelta.Buy) || !ctx.Read(rowDelta.Sell) || !ctx.Read(rowDelta.Stock) || !ctx.Read(rowDelta.Demand) || !ctx.Read(rowDelta.Trend) || !ctx.Read(rowDelta.Owned) || !ctx.Read(rowDelta.Sellable) || !ctx.Read(rowDelta.CanBuy) || !ctx.Read(rowDelta.CanSell) || !ctx.Read(rowDelta.TradeCapacity) || !ctx.Read(rowDelta.RequestedByOrder)) return;
      delta.ChangedRows.Insert(rowDelta);
@@ -187,35 +187,35 @@ modded class PlayerBase {
     
     int invCount;
     if (!ctx.Read(invCount) || invCount < 0 || invCount > DDMProtocol.MAX_INVENTORY_ROWS) return;
-    for (int inv = 0; inv < invCount; inv++) {
+    for (int inv2 = 0; inv2 < invCount; inv2++) {
      DDMInventoryRow invRow = new DDMInventoryRow();
      if (!ctx.Read(invRow.ClassName) || !ctx.Read(invRow.Label) || !ctx.Read(invRow.Count) || !ctx.Read(invRow.Price) || !ctx.Read(invRow.Protected) || !ctx.Read(invRow.Equipped) || !ctx.Read(invRow.Sellable)) return;
      delta.Inventory.Insert(invRow);
     }
     
-    int orderCount;
-    if (!ctx.Read(orderCount) || orderCount < 0 || orderCount > 5) return;
-    for (int o = 0; o < orderCount; o++) {
-     DDMOrderView order = new DDMOrderView();
-     if (!ctx.Read(order.Label) || !ctx.Read(order.Target) || !ctx.Read(order.Progress) || !ctx.Read(order.Reward)) return;
-     if (!ctx.Read(order.Participants) || !ctx.Read(order.Personal) || !ctx.Read(order.MinutesLeft)) return;
-     delta.Orders.Insert(order);
+    int orderCount2;
+    if (!ctx.Read(orderCount2) || orderCount2 < 0 || orderCount2 > 5) return;
+    for (int o2 = 0; o2 < orderCount2; o2++) {
+     DDMOrderView order2 = new DDMOrderView();
+     if (!ctx.Read(order2.Label) || !ctx.Read(order2.Target) || !ctx.Read(order2.Progress) || !ctx.Read(order2.Reward)) return;
+     if (!ctx.Read(order2.Participants) || !ctx.Read(order2.Personal) || !ctx.Read(order2.MinutesLeft)) return;
+     delta.Orders.Insert(order2);
     }
     
-    int bulletinCount;
-    if (!ctx.Read(bulletinCount) || bulletinCount < 0 || bulletinCount > 13) return;
-    for (int b = 0; b < bulletinCount; b++) {
-     string newsLine;
-     if (!ctx.Read(newsLine) || newsLine.Length() > 160) return;
-     delta.Bulletin.Insert(newsLine);
+    int bulletinCount2;
+    if (!ctx.Read(bulletinCount2) || bulletinCount2 < 0 || bulletinCount2 > 13) return;
+    for (int b = 0; b < bulletinCount2; b++) {
+     string newsLine2;
+     if (!ctx.Read(newsLine2) || newsLine2.Length() > 160) return;
+     delta.Bulletin.Insert(newsLine2);
     }
     
     int catCount;
     if (!ctx.Read(catCount) || catCount < 0 || catCount > DDMProtocol.MAX_CATEGORIES) return;
-    for (int c = 0; c < catCount; c++) {
-     string catName;
-     if (!ctx.Read(catName) || catName.Length() > 40) return;
-     delta.Categories.Insert(catName);
+    for (int c2 = 0; c2 < catCount; c2++) {
+     string catName2;
+     if (!ctx.Read(catName2) || catName2.Length() > 40) return;
+     delta.Categories.Insert(catName2);
     }
     
      if (!ctx.Read(delta.CategoriesRev) || !ctx.Read(delta.BulletinRev) || !ctx.Read(delta.OrdersRev) || !ctx.Read(delta.InventoryRev) || !ctx.Read(delta.CatalogRev)) return;
@@ -231,46 +231,46 @@ modded class PlayerBase {
      DDMClientSnapshot.Demand = delta.Demand;
      DDMClientSnapshot.Trend = delta.Trend;
      
-     foreach (DDMDynamicRowDelta rowDelta: delta.ChangedRows) {
+     foreach (DDMDynamicRowDelta rowDelta2: delta.ChangedRows) {
       foreach (DDMRow existing: DDMClientSnapshot.Rows) {
-       if (existing.ClassName == rowDelta.ClassName) {
-        existing.Buy = rowDelta.Buy;
-        existing.Sell = rowDelta.Sell;
-        existing.Stock = rowDelta.Stock;
-        existing.Demand = rowDelta.Demand;
-        existing.Trend = rowDelta.Trend;
-        existing.Owned = rowDelta.Owned;
-        existing.Sellable = rowDelta.Sellable;
-        existing.CanBuy = rowDelta.CanBuy;
-        existing.CanSell = rowDelta.CanSell;
-        existing.TradeCapacity = rowDelta.TradeCapacity;
-        existing.RequestedByOrder = rowDelta.RequestedByOrder;
+       if (existing.ClassName == rowDelta2.ClassName) {
+        existing.Buy = rowDelta2.Buy;
+        existing.Sell = rowDelta2.Sell;
+        existing.Stock = rowDelta2.Stock;
+        existing.Demand = rowDelta2.Demand;
+        existing.Trend = rowDelta2.Trend;
+        existing.Owned = rowDelta2.Owned;
+        existing.Sellable = rowDelta2.Sellable;
+        existing.CanBuy = rowDelta2.CanBuy;
+        existing.CanSell = rowDelta2.CanSell;
+        existing.TradeCapacity = rowDelta2.TradeCapacity;
+        existing.RequestedByOrder = rowDelta2.RequestedByOrder;
         break;
        }
       }
      }
      
-     foreach (string newClass: delta.NewClasses) {
-      DDMProduct product = DDMServer.Get().FindProduct(newClass);
+     foreach (string newClass2: delta.NewClasses) {
+      DDMProduct product = DDMServer.Get().FindProduct(newClass2);
       if (product) {
-       DDMRow row = new DDMRow();
-       row.ClassName = product.ClassName;
-       row.Label = product.Label;
-       row.Category = product.Category;
-       row.BaseBuy = product.BaseBuy;
-       row.Slots = product.Slots;
-       row.Capacity = product.Capacity;
-       row.BuyFloor = product.BuyFloor();
-       row.BuyCeiling = product.BuyCeiling();
-       row.StableBuy = product.Pricing != null;
-       DDMClientSnapshot.Rows.Insert(row);
+       DDMRow row2 = new DDMRow();
+       row2.ClassName = product.ClassName;
+       row2.Label = product.Label;
+       row2.Category = product.Category;
+       row2.BaseBuy = product.BaseBuy;
+       row2.Slots = product.Slots;
+       row2.Capacity = product.Capacity;
+       row2.BuyFloor = product.BuyFloor();
+       row2.BuyCeiling = product.BuyCeiling();
+       row2.StableBuy = product.Pricing != null;
+       DDMClientSnapshot.Rows.Insert(row2);
       }
      }
      
-     foreach (string removedClass: delta.RemovedClasses) {
-      for (int i = DDMClientSnapshot.Rows.Count() - 1; i >= 0; i--) {
-       if (DDMClientSnapshot.Rows[i].ClassName == removedClass) {
-        DDMClientSnapshot.Rows.RemoveOrdered(i);
+     foreach (string removedClass2: delta.RemovedClasses) {
+      for (int i3 = DDMClientSnapshot.Rows.Count() - 1; i3 >= 0; i3--) {
+       if (DDMClientSnapshot.Rows[i3].ClassName == removedClass2) {
+        DDMClientSnapshot.Rows.RemoveOrdered(i3);
         break;
        }
       }

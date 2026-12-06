@@ -144,7 +144,13 @@ class DDMEditorMenu extends UIScriptedMenu {
 		if (m_DirtyPageInfo) ApplyPageInfo();
 		if (m_DirtyItemFields) ApplyItemFields();
 		if (m_DirtyStatus) ApplyStatus();
-		m_DirtyTraders = m_DirtyItems = m_DirtySelected = m_DirtyAppearance = m_DirtyPageInfo = m_DirtyItemFields = m_DirtyStatus = false;
+		m_DirtyTraders = false;
+		m_DirtyItems = false;
+		m_DirtySelected = false;
+		m_DirtyAppearance = false;
+		m_DirtyPageInfo = false;
+		m_DirtyItemFields = false;
+		m_DirtyStatus = false;
 	}
 
 	protected void ApplyTraders() {

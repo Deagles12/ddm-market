@@ -4,3 +4,4 @@ __pycache__/
 *.bisign
 *.biprivatekey
 *.rpt
+*.bak

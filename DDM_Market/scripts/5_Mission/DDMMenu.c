@@ -83,7 +83,7 @@ class DDMMenu extends UIScriptedMenu {
 	protected bool m_DirtyEmpty;
 	protected bool m_DirtyPageLabel;
 
-	protected ref map<string, ref EntityAI> m_PreviewCache = new map<string, ref EntityAI>();
+	protected ref map<string, Object> m_PreviewCache = new map<string, Object>();
 	protected ref array<string> m_PreviewCacheOrder = new array<string>();
 	protected const int MAX_PREVIEW_CACHE = 5;
 	protected bool m_PreviewLoaded;
@@ -129,6 +129,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_BuyLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("BuyLabel"));
 		m_SellLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SellLabel"));
 		m_AttachmentSlotsPanel = layoutRoot.FindAnyWidget("AttachmentSlotsPanel");
+		m_Icons = new DDMIconRack(layoutRoot);
 		for (int slot = 0; slot < 6; slot++) {
 			Widget slotWidget = layoutRoot.FindAnyWidget("AttachSlot" + slot.ToString());
 			if (slotWidget) m_AttachmentSlotWidgets.Insert(slotWidget);
@@ -136,7 +137,6 @@ class DDMMenu extends UIScriptedMenu {
 			if (toggle) m_Icons.Tip(toggle, "Select attachment for this slot");
 		}
 		if (m_Preview) m_Preview.Show(false);
-		m_Icons = new DDMIconRack(layoutRoot);
 		m_Icons.Tip(m_Search, "Search items, classes or categories");
 		m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Toggle owned items filter");
 		m_Icons.Tip(m_Sort, "Sort by price, demand or proceeds per slot");
@@ -195,7 +195,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_TryOnEntity = null;
 		m_TryOnClass = "";
 		m_TryOnMode = false;
-		foreach (string cls, EntityAI ent: m_PreviewCache) {
+		foreach (string cls, Object ent: m_PreviewCache) {
 			if (ent && GetGame()) GetGame().ObjectDelete(ent);
 		}
 		m_PreviewCache.Clear();
@@ -206,7 +206,7 @@ class DDMMenu extends UIScriptedMenu {
 	protected void ShowPreview(string className) {
 		if (!m_Preview || !GetGame().IsClient()) return;
 		if (m_PreviewCache.Contains(className)) {
-			m_PreviewEntity = m_PreviewCache.Get(className);
+			m_PreviewEntity = EntityAI.Cast(m_PreviewCache.Get(className));
 			m_PreviewCacheOrder.RemoveItem(className);
 			m_PreviewCacheOrder.Insert(className);
 		} else {
@@ -219,7 +219,7 @@ class DDMMenu extends UIScriptedMenu {
 			entity.SetAllowDamage(false);
 			if (m_PreviewCacheOrder.Count() >= MAX_PREVIEW_CACHE) {
 				string oldest = m_PreviewCacheOrder.Get(0);
-				EntityAI oldEnt = m_PreviewCache.Get(oldest);
+				EntityAI oldEnt = EntityAI.Cast(m_PreviewCache.Get(oldest));
 				if (oldEnt && GetGame()) GetGame().ObjectDelete(oldEnt);
 				m_PreviewCache.Remove(oldest);
 				m_PreviewCacheOrder.RemoveOrdered(0);
@@ -250,8 +250,9 @@ class DDMMenu extends UIScriptedMenu {
 					dBodyDestroy(attachment);
 					attachment.DisableSimulation(true);
 					attachment.SetAllowDamage(false);
-					if (weapon.GetInventory().CanAddAttachmentEx(attachment, slotName)) {
-						weapon.GetInventory().CreateAttachmentEx(attachment, slotName);
+					int slotIndex = slots.Find(slotName);
+					if (slotIndex >= 0 && weapon.GetInventory().CanAddAttachmentEx(attachment, slotIndex)) {
+						weapon.GetInventory().CreateAttachmentEx(attachmentClass, slotIndex);
 						m_PreviewAttachments.Insert(attachmentClass);
 					} else {
 						GetGame().ObjectDelete(attachment);
@@ -298,12 +299,6 @@ class DDMMenu extends UIScriptedMenu {
 		return "";
 	}
 
-	protected void ClearPreview() {
-		if (m_Preview) { if (m_PreviewEntity) m_Preview.SetItem(null); m_Preview.Show(false); }
-		if (m_PreviewEntity && GetGame()) GetGame().ObjectDelete(m_PreviewEntity);
-		m_PreviewEntity = null; m_PreviewClass = "";
-		m_PreviewLoaded = false;
-	}
 	protected void LoadPreviewForSelection() {
 		DDMRow r = Selected();
 		if (!r) { ClearPreview(); return; }
@@ -334,6 +329,7 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	override void Update(float timeslice) {
 		super.Update(timeslice);
+		if (m_Icons) m_Icons.Hover(null);
 		if (!m_List || !m_Search || !m_Status) return;
 		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
 		if (!p || !p.IsAlive() || p.IsUnconscious()) { Close(); return; }
@@ -400,8 +396,6 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		return total;
 	}
-		return total;
-	}
 	protected int CalculateBundlePrice(DDMRow row) {
 		if (!m_Snapshot || !GetGame().IsKindOf(row.ClassName, "Weapon_Base") || m_SelectedAttachments.Count() == 0) return 0;
 		int total = row.Buy;
@@ -417,7 +411,7 @@ class DDMMenu extends UIScriptedMenu {
 				}
 			}
 			if (attStock <= 0) continue;
-			int attPrice = Math.Clamp(DDMPrice.At(attProduct.BaseBuy, attStock, attProduct.Capacity), attProduct.BuyFloor, attProduct.BuyCeiling);
+			int attPrice = Math.Clamp(DDMPrice.At(attProduct.BaseBuy, attStock, attProduct.Capacity), attProduct.BuyFloor(), attProduct.BuyCeiling());
 			total += attPrice;
 		}
 		return total;
@@ -429,9 +423,9 @@ class DDMMenu extends UIScriptedMenu {
 				DDMProduct p = new DDMProduct();
 				p.ClassName = snapRow.ClassName;
 				p.BaseBuy = snapRow.BaseBuy;
-				p.BuyFloor = snapRow.BuyFloor;
-				p.BuyCeiling = snapRow.BuyCeiling;
 				p.Capacity = snapRow.Capacity;
+				p.MinBuy = snapRow.BuyFloor;
+				p.MaxBuy = snapRow.BuyCeiling;
 				return p;
 			}
 		}
@@ -483,7 +477,15 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_DirtyDetail) ApplyDetail();
 		if (m_DirtyEmpty) ApplyEmpty();
 		if (m_DirtyPageLabel) ApplyPageLabel();
-		m_DirtyTabs = m_DirtyCards = m_DirtyCategories = m_DirtyCart = m_DirtyMetrics = m_DirtyPreview = m_DirtyDetail = m_DirtyEmpty = m_DirtyPageLabel = false;
+		m_DirtyTabs = false;
+		m_DirtyCards = false;
+		m_DirtyCategories = false;
+		m_DirtyCart = false;
+		m_DirtyMetrics = false;
+		m_DirtyPreview = false;
+		m_DirtyDetail = false;
+		m_DirtyEmpty = false;
+		m_DirtyPageLabel = false;
 	}
 	protected void ApplyTabs() {
 		bool trade = m_Tab != 0 && m_Tab != 3;
@@ -558,7 +560,10 @@ class DDMMenu extends UIScriptedMenu {
 			if (m_Tab == 3 && m_Snapshot.Orders.Count() == 0) m_List.AddItem("No active orders at this trader.", null, 0);
 			return;
 		}
-		ref array<ref DDMRow> sourceRows = m_LocalFilterActive ? m_LocalFilteredRows : (m_Snapshot ? m_Snapshot.Rows : new array<ref DDMRow>());
+		ref array<ref DDMRow> sourceRows;
+		if (m_LocalFilterActive) sourceRows = m_LocalFilteredRows;
+		else if (m_Snapshot) sourceRows = m_Snapshot.Rows;
+		else sourceRows = new array<ref DDMRow>();
 		for (int i = 0; i < sourceRows.Count(); i++) {
 			DDMRow row = sourceRows[i];
 			if (m_FavoritesOnly && m_Favorites.Classes.Find(row.ClassName) == -1) continue;
@@ -575,14 +580,21 @@ class DDMMenu extends UIScriptedMenu {
 			else if (product.CanBuy) price = product.Buy.ToString() + " CR";
 			if (m_Tab == 2) price += "   |   " + product.Owned.ToString() + " owned";
 			if (m_Loot.Find(product.ClassName) != -1) price += "   |   selected";
-			TextWidget.Cast(card.FindAnyWidget("CardTitle" + k.ToString())).SetText(product.Label);
-			TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString())).SetText(price);
+			TextWidget titleWidget = TextWidget.Cast(card.FindAnyWidget("CardTitle" + k.ToString()));
+			titleWidget.SetText(product.Label);
+			TextWidget priceWidget = TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString()));
+			priceWidget.SetText(price);
+			if (price == "Unavailable") priceWidget.SetColor(0xFFE86F5E);
+			else if ((m_Tab == 2 || !product.CanBuy) && product.CanSell) priceWidget.SetColor(0xFF5FD97F);
+			else priceWidget.SetColor(0xFFF5C451);
 			ImageWidget glyph = ImageWidget.Cast(card.FindAnyWidget("CardGlyph" + k.ToString()));
 			string icon = "preview";
-			if (GetGame().ConfigIsExisting("CfgMagazines " + product.ClassName)) icon = "ammo";
-			else if (m_Favorites.Classes.Find(product.ClassName) != -1) icon = "heart";
+			int glyphColor = 0xFFAEB6C2;
+			if (GetGame().ConfigIsExisting("CfgMagazines " + product.ClassName)) { icon = "ammo"; glyphColor = 0xFFF5C451; }
+			else if (m_Favorites.Classes.Find(product.ClassName) != -1) { icon = "heart"; glyphColor = 0xFFE86F5E; }
 			glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
 			glyph.SetImage(0);
+			glyph.SetColor(glyphColor);
 			m_Icons.Tip(card, product.Label);
 		}
 		PaintCards();
@@ -606,6 +618,9 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_Snapshot && m_Snapshot.Total > 0) pages = (m_Snapshot.Total - 1) / DDMProtocol.MAX_ROWS + 1;
 		m_PageLabel.SetText(string.Format("%1 / %2", m_Page + 1, pages));
 	}
+	protected void Detail() {
+	}
+
 	protected void ApplyDetail() {
 		if (!m_Detail || !m_Buy || !m_Sell) return;
 		DDMRow r = Selected();
@@ -633,7 +648,9 @@ class DDMMenu extends UIScriptedMenu {
 			if (GetGame().IsKindOf(r.ClassName, "Weapon_Base")) {
 				m_AttachmentsToggle.Enable(!m_Waiting);
 				Mark(m_AttachmentsToggle, m_ShowAttachments);
-				m_Icons.Tip(m_AttachmentsToggle, m_ShowAttachments ? "Hide weapon attachments" : "Show weapon attachments");
+				string attTip = "Show weapon attachments";
+				if (m_ShowAttachments) attTip = "Hide weapon attachments";
+				m_Icons.Tip(m_AttachmentsToggle, attTip);
 			}
 		}
 		if (m_AttachmentSlotsPanel) {
@@ -649,7 +666,9 @@ class DDMMenu extends UIScriptedMenu {
 			if (isClothing) {
 				m_TryOn.Enable(!m_Waiting);
 				Mark(m_TryOn, m_TryOnMode && m_TryOnClass == r.ClassName);
-				m_Icons.Tip(m_TryOn, m_TryOnMode ? "Return to item preview" : "Try on clothing/armor");
+				string tryTip = "Try on clothing/armor";
+				if (m_TryOnMode) tryTip = "Return to item preview";
+				m_Icons.Tip(m_TryOn, tryTip);
 			}
 		}
 		bool active = !m_Waiting && m_Filter == m_SentFilter && m_Snapshot.Token > 0;
@@ -752,7 +771,10 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	protected DDMRow Selected() {
 		if (m_Tab == 0 || m_Tab == 3 || m_SelectedIndex < 0 || m_SelectedIndex >= m_Visible.Count()) return null;
-		ref array<ref DDMRow> sourceRows = m_LocalFilterActive ? m_LocalFilteredRows : (m_Snapshot ? m_Snapshot.Rows : new array<ref DDMRow>());
+		ref array<ref DDMRow> sourceRows;
+		if (m_LocalFilterActive) sourceRows = m_LocalFilteredRows;
+		else if (m_Snapshot) sourceRows = m_Snapshot.Rows;
+		else sourceRows = new array<ref DDMRow>();
 		if (sourceRows.Count() == 0) return null;
 		return sourceRows[m_Visible[m_SelectedIndex]];
 	}
@@ -842,7 +864,9 @@ class DDMMenu extends UIScriptedMenu {
 		if (name == "AttachmentsToggle" && !m_Waiting && m_Snapshot) {
 			m_ShowAttachments = !m_ShowAttachments;
 			Mark(m_AttachmentsToggle, m_ShowAttachments);
-			m_Icons.Tip(m_AttachmentsToggle, m_ShowAttachments ? "Hide weapon attachments" : "Show weapon attachments");
+			string attTipClick = "Show weapon attachments";
+			if (m_ShowAttachments) attTipClick = "Hide weapon attachments";
+			m_Icons.Tip(m_AttachmentsToggle, attTipClick);
 			if (m_PreviewEntity) ShowPreview(m_PreviewClass);
 			return true;
 		}
@@ -994,8 +1018,8 @@ class DDMMenu extends UIScriptedMenu {
 				dBodyDestroy(clothing);
 				clothing.DisableSimulation(true);
 				clothing.SetAllowDamage(false);
-				if (entity.GetInventory().CanAddAttachmentEx(clothing, GetClothingSlot(className))) {
-					entity.GetInventory().CreateAttachmentEx(clothing, GetClothingSlot(className));
+				if (entity.GetInventory().CanAddAttachment(clothing)) {
+					entity.GetInventory().CreateAttachment(className);
 				} else {
 					GetGame().ObjectDelete(clothing);
 				}

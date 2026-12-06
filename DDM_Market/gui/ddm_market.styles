@@ -145,7 +145,7 @@
                 <Item Name="Center" Image="fill_panel" />
             </State>
         </Style>
-        <Style Name="DDMActive" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+        <Style Name="DDMActive" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294096196">
             <State Name="Normal">
                 <Item Name="LeftTop" Image="edge_active" />
                 <Item Name="Top" Image="edge_active" />

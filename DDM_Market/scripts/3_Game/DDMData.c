@@ -175,7 +175,7 @@ class DDMZoneStock {
 	int Count;
 	void DDMZoneStock(int zone = 0, string cls = "", int count = 0) { ZoneIndex = zone; ClassName = cls; Count = count; }
 };
-class DDMPricePoint { string ClassName; int Price; int Time; };
+class DDMPricePoint { string ClassName; int Price; int Time; void DDMPricePoint(string cls = "", int price = 0, int time = 0) { ClassName = cls; Price = price; Time = time; } };
 class DDMZonePricePoint {
 	int ZoneIndex;
 	string ClassName;
@@ -335,8 +335,8 @@ class DDMDynamicRowDelta {
 	int TradeCapacity;
 	bool RequestedByOrder;
 	void DDMDynamicRowDelta() {}
-	void DDMDynamicRowDelta(string cls, int buy, int sell, int stock, int demand, int trend, int owned, int sellable, bool canBuy, bool canSell, int tradeCap, bool reqOrder) {
-		ClassName = cls; Buy = buy; Sell = sell; Stock = stock; Demand = demand; Trend = trend; Owned = owned; Sellable = sellable; CanBuy = canBuy; CanSell = canSell; TradeCapacity = tradeCap; RequestedByOrder = reqOrder;
+	void DDMDynamicRowDelta(string cls, int buy, int sell, int stock, int demand, int trend, int ownedCount, int sellable, bool canBuy, bool canSell, int tradeCap, bool reqOrder) {
+		ClassName = cls; Buy = buy; Sell = sell; Stock = stock; Demand = demand; Trend = trend; Owned = ownedCount; Sellable = sellable; CanBuy = canBuy; CanSell = canSell; TradeCapacity = tradeCap; RequestedByOrder = reqOrder;
 	}
 };
 class DDMDeltaSnapshot {
@@ -410,14 +410,14 @@ class DDMPendingTrade {
 	int Revision;
 	int Stage;
 	int Created;
-	array<string> BulkClasses;
-	array<int> BulkPrices;
-	array<ItemBase> BulkItems;
+	ref array<string> BulkClasses;
+	ref array<int> BulkPrices;
+	ref array<Object> BulkItems;
 	void DDMPendingTrade() {
 		Stage = 0; Created = 0; Revision = 0; Price = 0; Zone = 0;
 		BulkClasses = new array<string>();
 		BulkPrices = new array<int>();
-		BulkItems = new array<ItemBase>();
+		BulkItems = new array<Object>();
 	}
 };
 class DDMIdempotencyKey {

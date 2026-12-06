@@ -39,12 +39,22 @@ class DDMIconRack {
 		if (cell.GlyphName != icon) {
 			cell.Glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
 			cell.Glyph.SetImage(0);
+			cell.Glyph.SetColor(GlyphColor(icon));
 			cell.GlyphName = icon;
 		}
 		cell.Number.SetText(value);
 		cell.Root.Show(true);
 		Tip(cell.Root, tip);
 		m_Dirty = true;
+	}
+
+	static int GlyphColor(string icon) {
+		if (icon == "coins") return 0xFFF5C451;
+		if (icon == "up" || icon == "yield") return 0xFF5FD97F;
+		if (icon == "down") return 0xFFE86F5E;
+		if (icon == "demand") return 0xFFF2B544;
+		if (icon == "shield") return 0xFF5FD97F;
+		return 0xFFAEB6C2;
 	}
 
 	void End() {
