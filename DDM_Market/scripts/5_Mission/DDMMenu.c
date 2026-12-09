@@ -51,6 +51,10 @@ class DDMMenu extends UIScriptedMenu {
 	protected TextWidget m_InventoryValue;
 	protected ButtonWidget m_SellBulk;
 	protected ButtonWidget m_Sort;
+	protected Widget m_SortMenu;
+	protected Widget m_FilterMenu;
+	protected TextWidget m_DetailCategory;
+	protected ref map<Widget, string> m_CategoryArt = new map<Widget, string>();
 	protected ButtonWidget m_Favorite;
 	protected static const string FAVORITES_FILE = "$profile:DDM_Market_Favorites.json";
 	protected ref DDMFavorites m_Favorites = new DDMFavorites();
@@ -139,6 +143,9 @@ class DDMMenu extends UIScriptedMenu {
 		m_InventoryValue = TextWidget.Cast(layoutRoot.FindAnyWidget("InventoryValue"));
 		m_SellBulk = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellBulk"));
 		m_Sort = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sort"));
+		m_SortMenu = layoutRoot.FindAnyWidget("SortMenu");
+		m_FilterMenu = layoutRoot.FindAnyWidget("FilterMenu");
+		m_DetailCategory = TextWidget.Cast(layoutRoot.FindAnyWidget("DetailCategory"));
 		m_Favorite = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Favorite"));
 		m_History = TextWidget.Cast(layoutRoot.FindAnyWidget("History"));
 		m_SelectLoot = layoutRoot.FindAnyWidget("SelectLoot");
@@ -177,7 +184,13 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_Preview) m_Preview.Show(false);
 		m_Icons.Tip(m_Search, "Search items, classes or categories");
 		if (m_ClearSearch) { m_ClearSearch.Enable(false); m_Icons.Tip(m_ClearSearch, "Clear search"); }
-		m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Toggle owned items filter");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Choose all items, owned items, or favorites");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("FilterAll"), "Browse the full catalog");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("FilterOwned"), "Show tradable items you carry");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("FilterFavorites"), "Show items you marked as favorites");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("SortPrice"), "Sort the catalog by purchase price, lowest first");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("SortDemand"), "Sort by market demand, highest first");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("SortValue"), "Sort by sale proceeds per inventory cell");
 		m_Icons.Tip(m_Sort, "Sort by price, demand or proceeds per slot");
 		m_Icons.Tip(m_Favorite, "Add or remove favorite");
 		m_Icons.Tip(m_AttachmentsToggle, "Toggle weapon attachments preview");
@@ -305,7 +318,7 @@ class DDMMenu extends UIScriptedMenu {
 			if (thumbnail.PreviewObjectRef) {
 				thumbnail.PreviewWidgetRef.SetItem(thumbnail.PreviewObjectRef);
 				thumbnail.PreviewWidgetRef.SetView(thumbnail.PreviewObjectRef.GetViewIndex());
-				thumbnail.PreviewWidgetRef.Show(true);
+				thumbnail.PreviewWidgetRef.Show(ThumbnailOutsideMarketMenus(thumbnail.PreviewWidgetRef));
 			}
 			// Use one native preview render model per visible card, created over successive frames.
 			return;
@@ -413,7 +426,11 @@ class DDMMenu extends UIScriptedMenu {
 		if (!m_List || !m_Search || !m_Status) return;
 		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
 		if (!p || !p.IsAlive() || p.IsUnconscious()) { Close(); return; }
-		if (GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
+		if (GetUApi().GetInputByID(UAUIBack).LocalPress()) {
+			if (CloseMarketMenus()) return;
+			Close();
+			return;
+		}
 		if (p.DDMClientRevision != m_Revision) {
 			m_Revision = p.DDMClientRevision; m_Snapshot = p.DDMClientSnapshot; m_Waiting = false;
 			if (m_Snapshot) {
@@ -690,7 +707,8 @@ class DDMMenu extends UIScriptedMenu {
 		layoutRoot.FindAnyWidget("BulletinPanel").Show(!trade);
 		layoutRoot.FindAnyWidget("BasketPanel").Show(trade && m_Tab != 2);
 		layoutRoot.FindAnyWidget("InventoryPanel").Show(m_Tab == 2 && m_Snapshot && m_Snapshot.SmartInventory);
-		layoutRoot.FindAnyWidget("MarketFilter").Show(m_Tab == 1 && m_Snapshot && m_Snapshot.SmartInventory);
+		layoutRoot.FindAnyWidget("MarketFilter").Show(trade);
+		if (!trade) CloseMarketMenus();
 		Mark(layoutRoot.FindAnyWidget("MarketFilter"), m_InventoryOnly && m_Tab == 1);
 		m_Favorite.Show(m_Snapshot && m_Snapshot.Favorites);
 		for (int tab = 0; tab < m_Tabs.Count(); tab++) Mark(m_Tabs[tab], tab == m_Tab);
@@ -720,8 +738,83 @@ class DDMMenu extends UIScriptedMenu {
 			else stat.SetText("-");
 		}
 	}
+	protected bool ThumbnailOutsideMarketMenus(Widget thumbnail) {
+		if (!thumbnail) return false;
+		Widget menuPanel = null;
+		if (m_SortMenu && m_SortMenu.IsVisible()) menuPanel = m_SortMenu;
+		else if (m_FilterMenu && m_FilterMenu.IsVisible()) menuPanel = m_FilterMenu;
+		if (!menuPanel) return true;
+		float x, y, width, height, px, py, panelWidth, panelHeight;
+		thumbnail.GetScreenPos(x, y);
+		thumbnail.GetScreenSize(width, height);
+		menuPanel.GetScreenPos(px, py);
+		menuPanel.GetScreenSize(panelWidth, panelHeight);
+		return x + width <= px || px + panelWidth <= x || y + height <= py || py + panelHeight <= y;
+	}
+	protected void UpdateDropdownPreviews() {
+		foreach (DDMCardPreview thumbnail: m_CardPreviews) {
+			if (thumbnail.PreviewWidgetRef && thumbnail.PreviewObjectRef)
+				thumbnail.PreviewWidgetRef.Show(ThumbnailOutsideMarketMenus(thumbnail.PreviewWidgetRef));
+		}
+	}
+	protected void MarkDropdownChoice(Widget option, bool selected) {
+		if (!option) return;
+		TextWidget label = TextWidget.Cast(option.FindAnyWidget(option.GetName() + "Label"));
+		if (!label) return;
+		int tint = 0xFFEFEDDD;
+		if (selected) tint = 0xFFFFC479;
+		label.SetColor(tint);
+	}
+	protected bool CloseMarketMenus() {
+		bool closed = false;
+		if (m_SortMenu && m_SortMenu.IsVisible()) { m_SortMenu.Show(false); closed = true; }
+		if (m_FilterMenu && m_FilterMenu.IsVisible()) { m_FilterMenu.Show(false); closed = true; }
+		if (closed) UpdateDropdownPreviews();
+		return closed;
+	}
+	protected void OpenMarketMenu(Widget panel) {
+		if (!panel) return;
+		bool showMenu = !panel.IsVisible();
+		CloseMarketMenus();
+		panel.Show(showMenu);
+		if (!showMenu) return;
+		UpdateDropdownPreviews();
+		if (panel == m_FilterMenu) {
+			Widget ownedOption = panel.FindAnyWidget("FilterOwned");
+			Widget favoriteOption = panel.FindAnyWidget("FilterFavorites");
+			if (ownedOption) ownedOption.Enable(m_Snapshot && m_Snapshot.SmartInventory);
+			if (favoriteOption) favoriteOption.Enable(m_Snapshot && m_Snapshot.Favorites);
+			MarkDropdownChoice(panel.FindAnyWidget("FilterAll"), !m_InventoryOnly && !m_FavoritesOnly);
+			MarkDropdownChoice(ownedOption, m_InventoryOnly);
+			MarkDropdownChoice(favoriteOption, m_FavoritesOnly);
+		} else {
+			MarkDropdownChoice(panel.FindAnyWidget("SortPrice"), m_SortMode == 0);
+			MarkDropdownChoice(panel.FindAnyWidget("SortDemand"), m_SortMode == 1);
+			MarkDropdownChoice(panel.FindAnyWidget("SortValue"), m_SortMode == 2);
+		}
+	}
+	protected string CategoryIcon(string label) {
+		label.ToLower();
+		if (label.Contains("medical") || label.Contains("health")) return "medical";
+		if (label.Contains("navigation") || label.Contains("maps")) return "location";
+		if (label.Contains("tool") || label.Contains("workshop") || label.Contains("craft")) return "tool";
+		if (label.Contains("food") || label.Contains("kitchen") || label.Contains("pantry")) return "food";
+		if (label.Contains("cloth") || label.Contains("apparel")) return "clothing";
+		if (label.Contains("carry") || label.Contains("bag")) return "bag";
+		if (label.Contains("gear")) return "gear";
+		return "cargo";
+	}
+	protected void PaintCategoryIcon(Widget option, string icon) {
+		if (!option || m_CategoryArt.Get(option) == icon) return;
+		ImageWidget glyph = ImageWidget.Cast(option.FindAnyWidget("CategoryGlyph"));
+		if (!glyph) return;
+		glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
+		glyph.SetImage(0);
+		m_CategoryArt.Set(option, icon);
+	}
 	protected void ApplyCategories() {
 		Mark(m_Categories[0], m_Category == "");
+		PaintCategoryIcon(m_Categories[0], "grid");
 		int count = 0;
 		if (m_Snapshot) count = m_Snapshot.Categories.Count();
 		int perPage = m_Categories.Count() - 1;
@@ -734,6 +827,7 @@ class DDMMenu extends UIScriptedMenu {
 			string label = m_Snapshot.Categories[index];
 			TextWidget.Cast(category.FindAnyWidget("CategoryText" + i.ToString())).SetText(label);
 			Mark(category, m_Category == label);
+			PaintCategoryIcon(category, CategoryIcon(label));
 		}
 		Widget previous = layoutRoot.FindAnyWidget("CategoryPrev");
 		Widget next = layoutRoot.FindAnyWidget("CategoryNext");
@@ -904,6 +998,12 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	protected void ApplyPageLabel() {
 		bool canPage = HasConfirmedQuote();
+		if (m_Tab == 2 && m_Snapshot && m_Snapshot.Inventory.Count() == 0) {
+			if (m_PagePrev) m_PagePrev.Enable(false);
+			if (m_PageNext) m_PageNext.Enable(false);
+			m_PageLabel.SetText("No items");
+			return;
+		}
 		if (m_PagePrev) m_PagePrev.Enable(canPage && m_Page > 0);
 		if (m_PageNext) m_PageNext.Enable(canPage && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total);
 		if (m_Filter != m_ReceivedFilter) {
@@ -919,6 +1019,11 @@ class DDMMenu extends UIScriptedMenu {
 	protected void ApplyDetail() {
 		if (!m_Detail || !m_Buy || !m_Sell) return;
 		DDMRow r = Selected();
+		if (m_DetailCategory) {
+			string categoryCaption = "";
+			if (r) categoryCaption = r.Category;
+			m_DetailCategory.SetText(categoryCaption);
+		}
 		if (!r) { m_MetricRow = null; if (m_AttachmentSlotsPanel) m_AttachmentSlotsPanel.Show(false); if (m_TryOn) m_TryOn.Show(false); m_CanBuyFocus = false; m_Icons.Begin(); m_Icons.End(); if (m_BuyLabel) m_BuyLabel.SetText("Buy"); if (m_SellLabel) m_SellLabel.SetText("Sell"); if (m_History) m_History.SetText(""); if (m_Favorite) m_Favorite.Enable(false); if (m_AttachmentsToggle) m_AttachmentsToggle.Show(false); ClearPreview(); m_Detail.SetText("Select an item"); m_Buy.Enable(false); m_Sell.Enable(false); return; }
 		m_SelectedClass = r.ClassName;
 		if (m_AttachmentClass != r.ClassName) {
@@ -1105,7 +1210,13 @@ class DDMMenu extends UIScriptedMenu {
 	override bool OnClick(Widget w, int x, int y, int button) {
 		if (!w) return false;
 		string name = w.GetName();
-		if (name == "Close") { Close(); return true; }
+		if (name == "Close") { CloseMarketMenus(); Close(); return true; }
+		if (name == "Sort") { OpenMarketMenu(m_SortMenu); return true; }
+		if (name == "MarketFilter") { OpenMarketMenu(m_FilterMenu); return true; }
+		CloseMarketMenus();
+		if (name == "FilterAll") name = "MarketTab";
+		if (name == "FilterOwned") name = "InventoryView";
+		if (name == "FilterFavorites") name = "FavoritesView";
 		if (w == m_ClearSearch && m_Search) { m_Search.SetText(""); return true; }
 		int card = m_Cards.Find(w);
 		if (card >= 0 && card < m_Visible.Count()) {
@@ -1153,21 +1264,21 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		if (name == "Prev" && HasConfirmedQuote() && m_Page > 0) { m_Page--; Send(DDMProtocol.REFRESH, ""); return true; }
 		if (name == "Next" && HasConfirmedQuote() && (m_Page + 1) * DDMProtocol.MAX_ROWS < m_Snapshot.Total) { m_Page++; Send(DDMProtocol.REFRESH, ""); return true; }
-		if (name == "MarketFilter" && !m_Waiting && m_Snapshot && m_Snapshot.SmartInventory) {
-			m_InventoryOnly = !m_InventoryOnly;
-			m_Page = 0;
-			m_Icons.Tip(w, "Filter: show owned items");
-			if (m_InventoryOnly) m_Icons.Tip(w, "Filter: show all items");
-			Send(DDMProtocol.REFRESH, "");
-			return true;
-		}
 		if (name == "Refresh" && !m_Waiting) { Send(DDMProtocol.REFRESH, ""); return true; }
-		if (name == "Sort" && !m_Waiting) {
-			m_SortMode = (m_SortMode + 1) % 3;
-			if (m_SortMode == 0) m_Icons.Tip(m_Sort, "Sort: price");
-			else if (m_SortMode == 1) m_Icons.Tip(m_Sort, "Sort: demand");
-			else m_Icons.Tip(m_Sort, "Sort: credits per slot");
-			m_Page = 0; Send(DDMProtocol.REFRESH, "");
+		if (name == "SortPrice" || name == "SortDemand" || name == "SortValue") {
+			if (!m_Waiting && m_Snapshot) {
+				int chosenSort = 0;
+				if (name == "SortDemand") chosenSort = 1;
+				if (name == "SortValue") chosenSort = 2;
+				if (m_SortMode != chosenSort) {
+					m_SortMode = chosenSort;
+					if (chosenSort == 0) m_Icons.Tip(m_Sort, "Sort: lowest price first");
+					if (chosenSort == 1) m_Icons.Tip(m_Sort, "Sort: highest demand first");
+					if (chosenSort == 2) m_Icons.Tip(m_Sort, "Sort: best sale value per cell");
+					m_Page = 0;
+					Send(DDMProtocol.REFRESH, "");
+				}
+			}
 			return true;
 		}
 		if (!m_Waiting && m_Snapshot) {

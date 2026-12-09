@@ -9,7 +9,7 @@ class DDMProtocol {
 	static const int SELL_BULK = 4;
 	static const int BUY_BUNDLE = 5;
 	static const int MAX_CART = 8;
-	static const int MAX_ROWS = 12;
+	static const int MAX_ROWS = 15;
 	static const int MAX_CATEGORIES = 64;
 	static const int MAX_PRODUCTS = 10000;
 	static const int MAX_HISTORY = 12;

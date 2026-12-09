@@ -8,6 +8,8 @@ BASE = Path(__file__).resolve().parents[1] / "DDM_Market"
 LAYOUT = (BASE / "gui/market.layout").read_text(encoding="utf-8")
 GRID = (BASE / "scripts/5_Mission/DDMCatalogGrid.c").read_text(encoding="utf-8")
 MENU = (BASE / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+DATA = (BASE / "scripts/3_Game/DDMData.c").read_text(encoding="utf-8")
+PAGE_SIZE = int(re.search(r"MAX_ROWS\s*=\s*(\d+);", DATA)[1])
 CONST = {k: float(v) for k, v in re.findall(r"const float (\w+) = ([\d.]+);", GRID)}
 
 
@@ -28,9 +30,10 @@ class ResponsiveCatalog(unittest.TestCase):
                 columns = 6 if surface_pixels >= CONST["SIX_COLUMNS_AT"] else 5 if surface_pixels >= CONST["FIVE_COLUMNS_AT"] else 4
                 self.assertEqual(columns, expected)
                 w = (CONST["GRID_WIDTH"] - CONST["COLUMN_GAP"] * (columns-1)) / columns
-                h = CONST["WIDE_CARD_HEIGHT" if columns == 6 else "CARD_HEIGHT"]
+                rows = (PAGE_SIZE + columns - 1) // columns
+                h = (CONST["GRID_HEIGHT"] - (rows - 1) * CONST["ROW_GAP"]) / rows
                 slots = []
-                for i in range(12):
+                for i in range(PAGE_SIZE):
                     x = CONST["GRID_LEFT"] + (i % columns) * (w + CONST["COLUMN_GAP"])
                     y = CONST["GRID_TOP"] + (i // columns) * (h + CONST["ROW_GAP"])
                     self.assertGreaterEqual(x, panel_x)
@@ -42,13 +45,14 @@ class ResponsiveCatalog(unittest.TestCase):
                     self.assertTrue(x+w_px <= xx or xx+ww <= x or y+h_px <= yy or yy+hh <= y)
                 self.assertGreater(w*pixels_x, 150)
                 self.assertEqual(len(set(s[0] for s in slots)), expected)
-                self.assertLessEqual(CONST["GRID_TOP"] + ((12+columns-1)//columns)*(h+CONST["ROW_GAP"]) + .006 + box("Next")[3], panel_y + panel_h)
+                self.assertEqual(len(slots), 15)
+                self.assertLessEqual(CONST["GRID_TOP"] + CONST["GRID_HEIGHT"] + .014 + box("Next")[3], panel_y + panel_h)
         self.assertIn("m_Surface.GetScreenSize(width, height)", GRID)
         self.assertIn("if (columns == m_Columns) return", GRID)
         self.assertIn("m_CatalogGrid.Reflow(m_Cards, timeslice)", MENU)
 
     def test_prices_and_stock_are_distinct_reads(self):
-        self.assertEqual(LAYOUT.count("TextWidgetClass CardStock {"), 12)
+        self.assertEqual(LAYOUT.count("TextWidgetClass CardStock {"), PAGE_SIZE)
         self.assertIn("m_CardStockLabels.Insert(stockLabel)", MENU)
         self.assertIn("PaintStock(m_CardStockLabels[k], product, m_Tab == 2)", MENU)
         self.assertIn('description = product.Owned.ToString() + " owned"', GRID)

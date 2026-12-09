@@ -33,21 +33,22 @@ ICONS = {
     "preview": ["l 12 3 20 7 20 17 12 21 4 17 4 7 12 3", "l 4 7 12 12 20 7", "l 12 12 12 21"],
     "check": ["l 4 12 9 17 20 6"],
 }
+ICONS.update({'brand': ['l 2 20 9 9 14 17 9 17', 'l 9 8 13 2 22 17 17 17', 'l 2 20 20 20'], 'bag': ['l 9 6 9 4 15 4 15 6', 'l 6 8 8 6 16 6 18 8 20 18 18 21 6 21 4 18 6 8', 'r 8 13 16 18', 'l 7 10 17 10'], 'star': ['l 12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9 12 2'], 'orders': ['l 5 3 16 3 20 7 20 21 5 21 5 3', 'l 15 4 15 8 19 8', 'l 8 12 16 12', 'l 8 16 14 16'], 'chart': ['l 3 20 3 17', 'l 8 20 8 15', 'l 13 20 13 11', 'l 18 20 18 7', 'l 3 13 10 9 13 10 20 3', 'l 16 3 20 3 20 7'], 'location': ['c 12 9 3', 'l 12 22 5 12 4 8 6 4 9 2 15 2 18 4 20 8 19 12 12 22'], 'medical': ['r 3 7 21 20', 'l 8 7 8 4 16 4 16 7', 'l 12 10 12 17', 'l 8 13 16 13'], 'food': ['l 3 13 21 13 18 19 15 21 9 21 6 19 3 13', 'l 8 10 9 8 7 5 8 3', 'l 13 10 14 8 12 5 13 2', 'l 18 10 19 8 17 5 18 3'], 'clothing': ['l 8 3 4 5 1 10 5 13 7 10 7 21 17 21 17 10 19 13 23 10 20 5 16 3 14 6 10 6 8 3'], 'gear': ['l 3 16 3 13 5 8 9 5 15 5 19 8 21 13 21 16 3 16', 'l 6 17 7 19 9 19', 'l 17 17 16 19 14 19'], 'tool': ['l 3 21 2 19 11 10 10 6 13 3 15 2 14 6 17 8 21 5 21 8 17 12 14 12 5 21 3 21'], 'credit': ['r 2 5 22 20', 'l 3 10 21 10', 'l 6 16 10 16']})
 SIZE = 32
 SCALE = 8
 INK = (241, 239, 227)  # Same RGB beneath transparent pixels prevents a black bilinear fringe.
 SURFACES = {
-    "normal": ((64, 67, 55), (41, 44, 36)),
+    "normal": ((67, 65, 51), (37, 38, 32)),
     "hover": ((132, 124, 97), (60, 61, 48)),
-    "active": ((211, 155, 94), (130, 89, 48)),
+    "active": ((246, 185, 99), (156, 103, 48)),
     "disabled": ((47, 49, 42), (31, 34, 28)),
-    "panel": ((71, 73, 60), (27, 30, 24)),
-    "primary": ((175, 119, 66), (103, 66, 36)),
+    "panel": ((65, 62, 48), (26, 27, 23)),
+    "primary": ((203, 148, 75), (112, 77, 41)),
 }
 
 
 def rasterize(multiplier):
-    texture = Image.new("RGBA", (256 * multiplier, 128 * multiplier), (*INK, 0))
+    texture = Image.new("RGBA", (256 * multiplier, 256 * multiplier), (*INK, 0))
     for index, (name, commands) in enumerate(ICONS.items()):
         cell = Image.new("L", (SIZE*SCALE, SIZE*SCALE))
         draw = ImageDraw.Draw(cell)
@@ -77,12 +78,12 @@ def rasterize(multiplier):
     def tile(x, y, w, h, rgb):
         d = multiplier
         swatch.rectangle((x*d, y*d, (x+w)*d-1, (y+h)*d-1), fill=(*rgb, 255))
-    tile(228, 100, 8, 8, (81, 75, 57))
-    tile(244, 100, 8, 8, (108, 103, 83))
+    tile(228, 228, 8, 8, (81, 75, 57))
+    tile(244, 228, 8, 8, (108, 103, 83))
     tiles = {}
     for index, (state, colors) in enumerate(SURFACES.items()):
         for row, (prefix, rgb) in enumerate(zip(("edge", "fill"), colors)):
-            x, y = 164 + index * 16, 112 + row * 8
+            x, y = 164 + index * 16, 240 + row * 8
             tile(x, y, 4, 4, rgb)
             tiles[f"{prefix}_{state}"] = (x + 1, y + 1)
     return texture, tiles
@@ -90,7 +91,7 @@ def rasterize(multiplier):
 
 def atlas(path):
     # Vanilla DayZ xbox_buttons.imageset uses this same 1x / 2x density scheme.
-    lines = ['ImageSetClass {',' Name "ddm_icons"',' RefSize 256 128',' Textures {']
+    lines = ['ImageSetClass {',' Name "ddm_icons"',' RefSize 256 256',' Textures {']
     for multiplier, suffix in ((1, ""), (2, "@2x")):
         texture, tiles = rasterize(multiplier)
         filename = f"ddm_icons{suffix}.edds"
@@ -101,7 +102,7 @@ def atlas(path):
     for i,name in enumerate(ICONS):
         lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {i%8*SIZE} {i//8*SIZE}',f'   Size {SIZE} {SIZE}','   Flags 0','  }']
     for name,x in (("selection",228),("scroll",244)):
-        lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {x} 100','   Size 8 8','   Flags 0','  }']
+        lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {x} 228','   Size 8 8','   Flags 0','  }']
     for name, (x, y) in tiles.items():
         lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {x} {y}','   Size 1 1','   Flags 0','  }']
     lines += [' }','}']

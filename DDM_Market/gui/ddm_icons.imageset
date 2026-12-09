@@ -1,6 +1,6 @@
 ImageSetClass {
  Name "ddm_icons"
- RefSize 256 128
+ RefSize 256 256
  Textures {
   ImageSetTextureClass {
    mpix 1
@@ -186,87 +186,159 @@ ImageSetClass {
    Size 32 32
    Flags 0
   }
+  ImageSetDefClass brand {
+   Name "brand"
+   Pos 160 96
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass bag {
+   Name "bag"
+   Pos 192 96
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass star {
+   Name "star"
+   Pos 224 96
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass orders {
+   Name "orders"
+   Pos 0 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass chart {
+   Name "chart"
+   Pos 32 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass location {
+   Name "location"
+   Pos 64 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass medical {
+   Name "medical"
+   Pos 96 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass food {
+   Name "food"
+   Pos 128 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass clothing {
+   Name "clothing"
+   Pos 160 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass gear {
+   Name "gear"
+   Pos 192 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass tool {
+   Name "tool"
+   Pos 224 128
+   Size 32 32
+   Flags 0
+  }
+  ImageSetDefClass credit {
+   Name "credit"
+   Pos 0 160
+   Size 32 32
+   Flags 0
+  }
   ImageSetDefClass selection {
    Name "selection"
-   Pos 228 100
+   Pos 228 228
    Size 8 8
    Flags 0
   }
   ImageSetDefClass scroll {
    Name "scroll"
-   Pos 244 100
+   Pos 244 228
    Size 8 8
    Flags 0
   }
   ImageSetDefClass edge_normal {
    Name "edge_normal"
-   Pos 165 113
+   Pos 165 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_normal {
    Name "fill_normal"
-   Pos 165 121
+   Pos 165 249
    Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_hover {
    Name "edge_hover"
-   Pos 181 113
+   Pos 181 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_hover {
    Name "fill_hover"
-   Pos 181 121
+   Pos 181 249
    Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_active {
    Name "edge_active"
-   Pos 197 113
+   Pos 197 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_active {
    Name "fill_active"
-   Pos 197 121
+   Pos 197 249
    Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_disabled {
    Name "edge_disabled"
-   Pos 213 113
+   Pos 213 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_disabled {
    Name "fill_disabled"
-   Pos 213 121
+   Pos 213 249
    Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_panel {
    Name "edge_panel"
-   Pos 229 113
+   Pos 229 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_panel {
    Name "fill_panel"
-   Pos 229 121
+   Pos 229 249
    Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_primary {
    Name "edge_primary"
-   Pos 245 113
+   Pos 245 241
    Size 1 1
    Flags 0
   }
   ImageSetDefClass fill_primary {
    Name "fill_primary"
-   Pos 245 121
+   Pos 245 249
    Size 1 1
    Flags 0
   }

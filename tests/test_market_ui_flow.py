@@ -42,6 +42,18 @@ class MarketUiFlow(unittest.TestCase):
         self.assertIn('foreach (DDMCardPreview thumbnail: m_CardPreviews) ReleaseCardPreview(thumbnail);', SOURCE)
         self.assertIn('if (m_Tab == 2 && row.Owned <= 0) continue;', SOURCE)
 
+    def test_explicit_sort_and_filter_options_reuse_catalog_requests(self):
+        layout = (Path(__file__).resolve().parents[1] / "DDM_Market/gui/market.layout").read_text(encoding="utf-8")
+        for name in ("FilterAll", "FilterOwned", "FilterFavorites", "SortPrice", "SortDemand", "SortValue"):
+            self.assertIn(f"ButtonWidgetClass {name} ", layout)
+            self.assertIn(f'name == "{name}"', SOURCE)
+        for option, tab in (("FilterAll", "MarketTab"), ("FilterOwned", "InventoryView"), ("FilterFavorites", "FavoritesView")):
+            self.assertIn(f'if (name == "{option}") name = "{tab}";', SOURCE)
+        self.assertIn('if (name == "SortDemand") chosenSort = 1;', SOURCE)
+        self.assertIn('if (name == "SortValue") chosenSort = 2;', SOURCE)
+        self.assertNotIn("m_SortMode = (m_SortMode + 1)", SOURCE)
+        self.assertIn('m_Page = 0;\n\t\t\t\t\tSend(DDMProtocol.REFRESH, "");', SOURCE)
+
     def test_live_rpc_actions_require_confirmed_page(self):
         self.assertIn("m_Page == m_Snapshot.Page", SOURCE)
         self.assertIn("m_Filter == m_SentFilter && !m_LocalFilterActive", SOURCE)

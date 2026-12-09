@@ -15,7 +15,7 @@ RECT = r"position ([\d.]+) ([\d.]+) size ([\d.]+) ([\d.]+)"
 class CatalogDensity(unittest.TestCase):
     def test_page_size_matches_cards_and_bindings(self):
         page_size = int(re.search(r"\bMAX_ROWS\s*=\s*(\d+);", PROTOCOL)[1])
-        self.assertEqual(page_size, 12)
+        self.assertEqual(page_size, 15)
         indexes = [int(n) for n in re.findall(r"ButtonWidgetClass Card(\d+)\s*\{", LAYOUT)]
         self.assertEqual(indexes, list(range(page_size)))
         for name in (r"Card(\d+)Active", r"CardTitle(\d+)", r"CardPrice(\d+)"):
@@ -24,12 +24,12 @@ class CatalogDensity(unittest.TestCase):
         self.assertEqual(len(re.findall(r"ItemPreviewWidgetClass CardPreview\s*\{", LAYOUT)), page_size)
         self.assertNotRegex(LAYOUT, r"CardGlyph\d+[^\n]+visible 1")
 
-    def test_cards_fit_four_by_three_without_overlap(self):
+    def test_native_fallback_fits_five_by_three_without_overlap(self):
         cards = [
             tuple(map(float, m))
             for m in re.findall(r"ButtonWidgetClass Card\d+\s*\{ " + RECT, LAYOUT)
         ]
-        self.assertEqual(len({c[0] for c in cards}), 4)
+        self.assertEqual(len({c[0] for c in cards}), 5)
         self.assertEqual(len({c[1] for c in cards}), 3)
         left, top, width, height = self.bounds("CatalogSurface")
         _, nav_y, _, _ = self.bounds("Next")
@@ -102,7 +102,7 @@ class CatalogDensity(unittest.TestCase):
         self.assert_separate("InventoryValue", "InventorySelection", "SelectLoot", "SellBulk")
 
     def test_visual_assets_keep_alpha_and_nonwhite_card_hover(self):
-        self.assertEqual(len(re.findall(r"ButtonWidgetClass Card\d+[^\n]+style DDMCard", LAYOUT)), 12)
+        self.assertEqual(len(re.findall(r"ButtonWidgetClass Card\d+[^\n]+style DDMCard", LAYOUT)), 15)
         self.assertRegex(LAYOUT, r'ImageWidgetClass CartGlyph[^\n]+mode blend "src alpha" 1')
         styles = ET.parse(ROOT / "gui/ddm_market.styles")
         card = styles.find("./Widget[@Name='ButtonWidget']/Style[@Name='DDMCard']")
@@ -124,7 +124,7 @@ class CatalogDensity(unittest.TestCase):
         atlas = (ROOT / "gui/ddm_icons.imageset").read_text(encoding="ascii")
         for item in style.iter("Item"):
             self.assertIn(f'Name "{item.attrib["Image"]}"', atlas)
-        self.assertIn("RefSize 256 128", atlas)
+        self.assertIn("RefSize 256 256", atlas)
 
 
 if __name__ == "__main__":
