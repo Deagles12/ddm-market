@@ -27,6 +27,31 @@ class CatalogDensity(unittest.TestCase):
         self.assertNotRegex(LAYOUT, r"ImageWidgetClass (North|South|East) \{")
         self.assertRegex(LAYOUT, r"ButtonWidgetClass SellAll [^\n]*style DDMSellAll")
 
+    def test_selected_card_check_contrasts_with_amber_badge(self):
+        marks = re.findall(r"ImageWidgetClass Tick [^}]+", LAYOUT)
+        self.assertEqual(len(marks), 15)
+        self.assertTrue(all('image:check" color 0.078431 0.086275 0.094118 1' in mark for mark in marks))
+
+    def test_blank_catalog_explains_recovery_and_suppresses_trade_actions(self):
+        menu = (ROOT / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+        self.assertIn("TextWidgetClass EmptyCatalogHint", LAYOUT)
+        self.assertIn("Clear search or choose another category.", menu)
+        self.assertIn('countLabel = "1 item";', menu)
+        for name in ("m_CartStage", "m_Buy", "m_Sell", "m_SellAll"):
+            self.assertIn(f"{name}.Show(hasSelection)", menu)
+        self.assertIn("m_Favorite.Show(hasSelection)", menu)
+
+    def test_bulletin_titles_split_on_the_full_wire_separator(self):
+        menu = (ROOT / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+        method = menu.split("protected void ReadBulletinNotice(", 1)
+        self.assertEqual(len(method), 2, "Overview has no dedicated parser")
+        parser = method[1].split("protected void PaintTraderFeed()", 1)[0]
+        self.assertIn('line.IndexOf(" | ")', parser)
+        self.assertIn('fields.IndexOf(" | ")', parser)
+        self.assertIn('line.Substring(split + 3,', parser)
+        self.assertNotIn('.Split(', parser)
+        self.assertIn('unitSlots == "1 slots"', parser)
+
     def test_page_size_matches_cards_and_bindings(self):
         page_size = int(re.search(r"\bMAX_ROWS\s*=\s*(\d+);", PROTOCOL)[1])
         self.assertEqual(page_size, 15)

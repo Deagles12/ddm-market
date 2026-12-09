@@ -873,6 +873,34 @@ class DDMMenu extends UIScriptedMenu {
 		text.Show(value != "");
 		if (value != "") text.SetText(value);
 	}
+	protected void ReadBulletinNotice(string line, out string kind, out string title, out string detail, out string notice) {
+		kind = "NEWS";
+		title = "";
+		detail = "";
+		notice = line;
+		int split = line.IndexOf(" | ");
+		if (split < 1 || line.Length() <= split + 3) return;
+		string prefix = line.Substring(0, split);
+		string fields = line.Substring(split + 3, line.Length() - split - 3);
+		if (prefix == "NEWS") { notice = fields; return; }
+		if (prefix != "HOT" && prefix != "LOOT" && prefix != "PRICE MOVE") return;
+		int fieldSplit = fields.IndexOf(" | ");
+		if (fieldSplit < 1 || fields.Length() <= fieldSplit + 3) return;
+		kind = prefix;
+		if (prefix == "HOT") kind = "DEMAND";
+		else if (prefix == "PRICE MOVE") kind = "PRICE";
+		title = fields.Substring(0, fieldSplit);
+		detail = fields.Substring(fieldSplit + 3, fields.Length() - fieldSplit - 3);
+		if (prefix == "LOOT") {
+			int slotsSplit = detail.IndexOf(" | ");
+			if (slotsSplit > 0 && detail.Length() > slotsSplit + 3) {
+				string unitSlots = detail.Substring(slotsSplit + 3, detail.Length() - slotsSplit - 3);
+				if (unitSlots == "1 slots") unitSlots = "1 slot";
+				detail = detail.Substring(0, slotsSplit) + "  /  " + unitSlots;
+			}
+		}
+		notice = "";
+	}
 	protected void PaintTraderFeed() {
 		bool contracts = m_Tab == 3;
 		int count = 0;
@@ -930,25 +958,7 @@ class DDMMenu extends UIScriptedMenu {
 			string ni = j.ToString();
 			bulletin.FindAnyWidget("NoticeSurface" + ni).Show(!contracts && j < count);
 			string kind = ""; string title = ""; string detail = ""; string notice = "";
-			if (!contracts && j < count) {
-				string line = m_Snapshot.Bulletin[j];
-				array<string> parts = new array<string>();
-				line.Split(" | ", parts);
-				if (parts.Count() >= 2 && (parts[0] == "HOT" || parts[0] == "LOOT" || parts[0] == "PRICE MOVE")) {
-					kind = parts[0];
-					if (kind == "HOT") kind = "DEMAND";
-					if (kind == "PRICE MOVE") kind = "PRICE";
-					title = parts[1];
-					for (int k = 2; k < parts.Count(); k++) {
-						if (detail != "") detail += "   /   ";
-						detail += parts[k];
-					}
-				} else {
-					kind = "NEWS";
-					notice = line;
-					if (line.IndexOf("NEWS | ") == 0) notice = line.Substring(7, line.Length() - 7);
-				}
-			}
+			if (!contracts && j < count) ReadBulletinNotice(m_Snapshot.Bulletin[j], kind, title, detail, notice);
 			FeedText("NoticeKind" + ni, kind);
 			FeedText("NoticeName" + ni, title);
 			FeedText("NoticeNote" + ni, detail);
@@ -999,7 +1009,10 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		if (m_CatalogCount) {
 			string countLabel = m_Visible.Count().ToString() + " shown";
-			if (m_Snapshot && m_Tab == 1 && !m_InventoryOnly && !m_LocalFilterActive) countLabel = m_Snapshot.Total.ToString() + " items";
+			if (m_Snapshot && m_Tab == 1 && !m_InventoryOnly && !m_LocalFilterActive) {
+				if (m_Snapshot.Total == 1) countLabel = "1 item";
+				else countLabel = m_Snapshot.Total.ToString() + " items";
+			}
 			if (m_Waiting) countLabel = "Updating...";
 			m_CatalogCount.SetText(countLabel);
 		}
@@ -1009,16 +1022,28 @@ class DDMMenu extends UIScriptedMenu {
 		Widget empty = layoutRoot.FindAnyWidget("EmptyCatalog");
 		empty.Show(m_Visible.Count() == 0);
 		string emptyText = "No matching items";
+		string recovery = "";
 		if (!m_Snapshot) {
 			emptyText = "No reply. Use Refresh to retry.";
 			if (m_Waiting) emptyText = "Loading catalog...";
 		}
 		else if (m_Snapshot.Token == 0) emptyText = "Outside the market area";
 		else if (m_Tab == 2 && m_Waiting) emptyText = "Checking your inventory...";
-		else if (m_Tab == 2) emptyText = "No matching tradable items in your inventory";
-		else if (m_Tab == 4) emptyText = "No favorites on this page";
-		else if (m_LocalFilterActive) emptyText = "No matching items (local filter)";
+		else if (m_Tab == 2) {
+			emptyText = "No tradable items match";
+			recovery = "Check your cargo, or clear search and filters.";
+		} else if (m_Tab == 4) {
+			emptyText = "No favorites match";
+			recovery = "Clear search, or use the heart in Market to save an item.";
+		} else {
+			recovery = "Clear search or choose another category.";
+		}
 		TextWidget.Cast(empty).SetText(emptyText);
+		TextWidget hint = TextWidget.Cast(layoutRoot.FindAnyWidget("EmptyCatalogHint"));
+		if (hint) {
+			hint.Show(m_Visible.Count() == 0 && recovery != "");
+			hint.SetText(recovery);
+		}
 	}
 	protected void ApplyPageLabel() {
 		bool canPage = HasConfirmedQuote();
@@ -1074,6 +1099,20 @@ class DDMMenu extends UIScriptedMenu {
 	protected void ApplyDetail() {
 		if (!m_Detail || !m_Buy || !m_Sell) return;
 		DDMRow r = Selected();
+		bool hasSelection = r != null;
+		if (m_DetailSpecs) m_DetailSpecs.Show(hasSelection);
+		if (m_Favorite) m_Favorite.Show(hasSelection);
+		if (m_CartQuantity) m_CartQuantity.Show(hasSelection);
+		if (m_CartAdd) m_CartAdd.Show(hasSelection);
+		if (m_CartRemove) m_CartRemove.Show(hasSelection);
+		if (m_CartStage) m_CartStage.Show(hasSelection);
+		if (m_Buy) m_Buy.Show(hasSelection);
+		if (m_Sell) m_Sell.Show(hasSelection);
+		if (m_SellAll) m_SellAll.Show(hasSelection);
+		if (m_SellAllHint) m_SellAllHint.Show(hasSelection);
+		Widget quantityCaption = layoutRoot.FindAnyWidget("QuantityCaption");
+		if (quantityCaption) quantityCaption.Show(hasSelection);
+
 		RenderSellAll(r);
 		if (m_DetailCategory) {
 			string categoryCaption = "";
