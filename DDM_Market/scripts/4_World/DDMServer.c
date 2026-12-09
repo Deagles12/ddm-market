@@ -125,8 +125,13 @@ class DDMServer {
   }
 
   protected DDMAccount Account(string id) {
-    if (!m_Accounts.Contains(id)) return null;
-    return m_Accounts.Get(id);
+    if (id == "") return null;
+    if (m_Accounts.Contains(id)) return m_Accounts.Get(id);
+    DDMAccount account = new DDMAccount(id, Math.Clamp(m_Config.StartingBalance, 0, DDMProtocol.MAX_MONEY));
+    m_State.Accounts.Insert(account);
+    if (!SaveHot()) { m_State.Accounts.RemoveItem(account); return null; }
+    m_Accounts.Insert(id, account);
+    return account;
   }
 
   protected int ResolveZone(PlayerBase player) {
@@ -250,7 +255,7 @@ class DDMServer {
     if (!EditorLoadInputs()) { Print("[DDM] Catalog override is invalid; market locked"); return; }
     if (!m_Config.Enabled && (!m_EditorAdmins || !m_EditorAdmins.SteamIDs || m_EditorAdmins.SteamIDs.Count() == 0)) { Print("[DDM] Configure a market zone or add an editor administrator"); return; }
     
-    if (!RecoverPendingTrades()) { Print("[DDM] Crash recovery failed; manual reconciliation required"); return; }
+    if (FileExist(JOURNAL) || FileExist(JOURNAL_STAGE)) { Print("[DDM] Pending trade requires manual reconciliation; market locked"); return; }
     
     
     m_State = new DDMLedger();
@@ -488,7 +493,7 @@ class DDMServer {
       entry += " | " + cls + ":" + price.ToString();
     }
     if (a.Balance < total) { Reply(player, a, "Insufficient credits for basket."); return; }
-    if (!BeginEntry(entry)) { Reply(player, null, "Storage error."); return; }
+    if (!BeginEntry(entry, a.Id)) { Reply(player, null, "Storage error."); return; }
     int delivered = 0; int spent = 0;
     for (int i = 0; i < cart.Count(); i++) {
       DDMProduct product = FindProduct(cart[i]);
@@ -504,10 +509,10 @@ class DDMServer {
       delivered++;
     }
     if (delivered == 0) {
-      if (!Cancel()) { Reply(player, null, "Storage error."); return; }
+      if (!Cancel(a.Id)) { Reply(player, null, "Storage error."); return; }
       Reply(player, a, "No free inventory space. No charge."); return;
     }
-    if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
+    if (!Finish(a.Id)) { Reply(player, null, "Storage error; contact admin."); return; }
     Reply(player, a, string.Format("Purchased %1/%2 items for %3 credits. Undelivered items not charged.", delivered, cart.Count(), spent), delivered);
   }
 
@@ -555,7 +560,7 @@ class DDMServer {
 
     EntityAI createdWeapon = player.GetInventory().CreateInInventory(weaponClass);
     if (!createdWeapon) {
-      if (!Cancel()) { Reply(player, null, "Storage error."); return; }
+      if (!Cancel(a.Id)) { Reply(player, null, "Storage error."); return; }
       Reply(player, a, "No free inventory space for weapon. No charge."); return;
     }
     if (createdWeapon.GetHierarchyRootPlayer() != player) {
@@ -581,7 +586,7 @@ class DDMServer {
     if (!allAttached) {
       // Cleanup: delete weapon and refund
       createdWeapon.DeleteSafe();
-      if (!Cancel()) { Reply(player, null, "Storage error during rollback."); return; }
+      if (!Cancel(a.Id)) { Reply(player, null, "Storage error during rollback."); return; }
       Reply(player, a, "Failed to attach all components. Transaction cancelled."); return;
     }
 
@@ -590,7 +595,7 @@ class DDMServer {
     DecrementZoneStock(zone, weaponProduct, 1);
     ObserveTrade(weaponProduct, a.Id, true);
 
-    if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
+    if (!Finish(a.Id)) { Reply(player, null, "Storage error; contact admin."); return; }
     Reply(player, a, "Purchased " + weaponProduct.Label + " with " + attachments.Count().ToString() + " attachments for " + totalPrice.ToString() + " CR");
   }
 
@@ -601,7 +606,7 @@ class DDMServer {
     if (!Begin("BUY", a, p, price)) { Reply(player, null, "Storage error."); return; }
     EntityAI created = player.GetInventory().CreateInInventory(p.ClassName);
     if (!created) {
-      if (!Cancel()) { Reply(player, null, "Storage error."); return; }
+      if (!Cancel(a.Id)) { Reply(player, null, "Storage error."); return; }
       Reply(player, a, "No free inventory space. No charge."); return;
     }
     if (created.GetHierarchyRootPlayer() != player) {
@@ -609,7 +614,7 @@ class DDMServer {
     }
     a.Balance -= price; DecrementZoneStock(zone, p, 1);
     ObserveTrade(p, a.Id, true);
-    if (!Finish()) { Reply(player, null, "Storage error; contact admin."); return; }
+    if (!Finish(a.Id)) { Reply(player, null, "Storage error; contact admin."); return; }
     Reply(player, a, "Purchased " + p.Label);
   }
 
@@ -643,7 +648,7 @@ class DDMServer {
     IncrementZoneStock(m_SaleZone, m_SaleProduct, 1);
     ObserveTrade(m_SaleProduct, m_SaleAccount.Id, false);
     if (m_Config.CommunityOrders) ContributeOrder(m_SaleProduct, m_SaleAccount);
-    if (Finish()) { if (player) Reply(player, m_SaleAccount, "Sold " + m_SaleProduct.Label); }
+    if (Finish(m_SaleAccount.Id)) { if (player) Reply(player, m_SaleAccount, "Sold " + m_SaleProduct.Label); }
     else { if (player) Reply(player, null, "Storage error; contact admin."); }
     m_SalePlayer = null; m_SaleAccount = null; m_SaleProduct = null;
   }
@@ -665,7 +670,7 @@ class DDMServer {
     }
     if (total <= 0) { Reply(player, account, "Nothing to sell."); return; }
     if (account.Balance > DDMProtocol.MAX_MONEY - total) { Reply(player, account, "Wallet limit; reduce selected items."); return; }
-    string entryText = "BULK SELL | " + account.Id + " | " + selected.Count().ToString(); if (!BeginEntry(entryText)) { Reply(player, null, "Storage error."); return; }
+    string entryText = "BULK SELL | " + account.Id + " | " + selected.Count().ToString(); if (!BeginEntry(entryText, account.Id)) { Reply(player, null, "Storage error."); return; }
     m_BulkItems = selected;
     m_BulkClasses = classes;
     m_BulkPrices = prices;
@@ -696,7 +701,7 @@ class DDMServer {
     if (m_Config.CommunityOrders) {
       foreach (string soldClass: m_BulkClasses) ContributeOrder(FindProduct(soldClass), m_BulkAccount);
     }
-    bool committed = Finish();
+    bool committed = Finish(m_BulkAccount.Id);
     if (m_BulkPlayer) {
       if (committed) Reply(m_BulkPlayer, m_BulkAccount, string.Format("Sold %1 items for %2 credits.", m_BulkClasses.Count(), paid));
       else Reply(m_BulkPlayer, null, "Storage error; contact admin.");
@@ -973,9 +978,7 @@ class DDMServer {
   }
 
   protected bool HasSplitLedgerEvidence() {
-    return FileExist(SPLIT_LEDGER_MARKER) || FileExist(STATE_HOT) || FileExist(STATE_COLD)
-      || FileExist(STATE_HOT_STAGE) || FileExist(STATE_COLD_STAGE)
-      || FileExist(BACKUP_HOT) || FileExist(BACKUP_COLD);
+    return FileExist(SPLIT_LEDGER_MARKER) || FileExist(STATE_HOT) || FileExist(STATE_COLD) || FileExist(STATE_HOT_STAGE) || FileExist(STATE_COLD_STAGE) || FileExist(BACKUP_HOT) || FileExist(BACKUP_COLD);
   }
 
   protected bool EnsureSplitLedgerMarker() {
@@ -998,9 +1001,7 @@ class DDMServer {
     string error;
     DDMReadLedgerHot hot = new DDMReadLedgerHot();
     DDMReadLedgerCold cold = new DDMReadLedgerCold();
-    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot)
-      || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString())
-      || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot) || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString()) || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
       Print("[DDM] Split ledger incomplete or invalid; market locked. No legacy or backup restore");
       return false;
     }
@@ -1263,11 +1264,10 @@ class DDMServer {
     }
   }
 
-  protected void ForceFlushHot() {
-    if (m_DirtyHot) {
-      GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(FlushWrites);
-      FlushWrites();
-    }
+  protected bool ForceFlushHot() {
+    if (!m_DirtyHot && !m_DirtyCold) return true;
+    GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(FlushWrites);
+    return FlushWrites();
   }
 
   protected bool RecoverPendingTrades() {
@@ -1392,7 +1392,7 @@ class DDMServer {
   }
 
 
-  protected bool BeginEntry(string entry, string playerId = "") {
+  protected bool BeginEntry(string entry, string playerId) {
     if (m_State.Revision >= MAX_REVISION) return false;
     if (playerId == "") { Print("[DDM] BeginEntry called without playerId"); return false; }
     DDMPendingTrade trade = new DDMPendingTrade();
@@ -1412,33 +1412,33 @@ class DDMServer {
     return true;
   }
 
-  protected bool Begin(string op, DDMAccount a, DDMProduct p, int price, string playerId = "") {
-    return BeginEntry(string.Format("%1 | %2 | %3 | %4 | rev %5", op, a.Id, p.ClassName, price, m_State.Revision), playerId);
+  protected bool Begin(string op, DDMAccount a, DDMProduct p, int price) {
+    return BeginEntry(string.Format("%1 | %2 | %3 | %4 | rev %5", op, a.Id, p.ClassName, price, m_State.Revision), a.Id);
   }
 
-  protected bool Finish(string playerId = "") {
+  protected bool Finish(string playerId) {
     if (playerId == "") { Print("[DDM] Finish called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    string entry = "";
-    if (trade) entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
+    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     m_State.Revision++;
     MarkHotDirty();
-    ForceFlushHot();
+    if (!ForceFlushHot()) { m_Ready = false; return false; }
     if (!ClearJournal()) return false;
     Print("[DDM] COMMIT " + entry);
     return true;
   }
 
-  protected bool Cancel(string playerId = "") {
+  protected bool Cancel(string playerId) {
     if (playerId == "") { Print("[DDM] Cancel called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    string entry = "";
-    if (trade) entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
+    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     Print("[DDM] CANCEL " + entry);
     MarkHotDirty();
-    ForceFlushHot();
+    if (!ForceFlushHot()) { m_Ready = false; return false; }
     return ClearJournal();
   }
   
