@@ -47,7 +47,7 @@ class MarketEditor(unittest.TestCase):
     def test_catalog_append_uses_existing_recovery_journal(self):
         operation = SERVER.split('bool EditorRegisterProduct(', 1)[1].split('protected DDMTraderRule', 1)[0]
         self.assertLess(operation.index('BeginEntry("EDITOR CATALOG ADD'), operation.index('SaveFile(EDITOR_ITEMS, catalog'))
-        self.assertLess(operation.index('m_State.ZoneStocks.Insert'), operation.index('Finish()'))
+        self.assertLess(operation.index('m_State.ZoneStocks.Insert'), operation.index('Finish("EDITOR")'))
         self.assertNotIn('DeleteSafe()', operation)
 
 

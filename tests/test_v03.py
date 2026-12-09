@@ -24,7 +24,7 @@ class V03(unittest.TestCase):
     def test_snapshot_contract(self):
         self.assertIn('rpc.Write(traderName); rpc.Write(allowBuy); rpc.Write(allowSell);',S);self.assertIn('!ctx.Read(snap.Trader) || !ctx.Read(snap.AllowBuy) || !ctx.Read(snap.AllowSell)',P)
     def test_preview_lifecycle_contract(self):
-        self.assertIn('ECE_LOCAL',U);self.assertIn('override void OnHide()',U);self.assertIn('ObjectDelete(m_PreviewEntity)',U);self.assertIn('m_Preview.SetItem(null)',U);self.assertIn('ShowPreview(r)',U);self.assertNotIn('DayZGame.m_IsPreviewSpawn',U)
+        self.assertIn('ECE_LOCAL',U);self.assertIn('override void OnHide()',U);self.assertIn('ObjectDelete(m_PreviewEntity)',U);self.assertIn('m_Preview.SetItem(null)',U);self.assertIn('ShowPreview(r.ClassName)',U);self.assertNotIn('DayZGame.m_IsPreviewSpawn',U)
     def test_migration_preserves_balances(self):
         old=ledger(); before=copy.deepcopy(old);c=copy.deepcopy(C);c['Products'].append(dict(ClassName='NewItem',Label='New',Category='Tools',BaseBuy=25,InitialStock=2,Capacity=10));new,changes=migrate(c,old);self.assertEqual(old,before);self.assertEqual(new['Accounts'],old['Accounts']);self.assertEqual(new['Revision'],11)
         # New v4 format: ZoneStocks with one entry per zone

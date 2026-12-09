@@ -25,7 +25,7 @@ class Checks(unittest.TestCase):
         for layer in ('3_Game','4_World','5_Mission'):
             self.assertIn('DDM_Market/scripts/'+layer,cfg); self.assertTrue(any((MOD/'scripts'/layer).glob('*.c')))
         layout=(MOD/'gui/market.layout').read_text(encoding='utf-8'); menu=(MOD/'scripts/5_Mission/DDMMenu.c').read_text(encoding='utf-8')
-        for name in re.findall(r'FindAnyWidget\("(.*?)"\)',menu): self.assertRegex(layout,r'WidgetClass '+name+r'\s*\{')
+        for name in re.findall(r'FindAnyWidget\("([^"]+)"\)',menu): self.assertRegex(layout,r'WidgetClass '+name+r'\s*\{')
     def test_optional_market_mechanics_are_server_authoritative(self):
         data=(MOD/'scripts/3_Game/DDMData.c').read_text(encoding='utf-8')
         server=(MOD/'scripts/4_World/DDMServer.c').read_text(encoding='utf-8')
@@ -37,19 +37,15 @@ class Checks(unittest.TestCase):
     def test_market_history_snapshot_order(self):
         server=(MOD/'scripts/4_World/DDMServer.c').read_text(encoding='utf-8')
         client=(MOD/'scripts/4_World/DDMPlayer.c').read_text(encoding='utf-8')
-        # New delta snapshot format - check for history fields in row delta
-        self.assertIn('rpc.Write(rowDelta.Buy)', server)
-        self.assertIn('rpc.Write(rowDelta.Sell)', server)
-        self.assertIn('rpc.Write(rowDelta.Stock)', server)
-        self.assertIn('rpc.Write(rowDelta.Demand)', server)
-        self.assertIn('rpc.Write(rowDelta.Trend)', server)
-        self.assertIn('rpc.Write(rowDelta.Owned)', server)
-        self.assertIn('rpc.Write(rowDelta.Sellable)', server)
-        self.assertIn('rpc.Write(rowDelta.CanBuy)', server)
-        self.assertIn('rpc.Write(rowDelta.CanSell)', server)
-        self.assertIn('rpc.Write(rowDelta.TradeCapacity)', server)
-        self.assertIn('rpc.Write(rowDelta.RequestedByOrder)', server)
-        self.assertLess(client.index('ctx.Read(rowDelta.Buy)'), client.index('ctx.Read(rowDelta.Trend)'))
+        # The authoritative sender uses full snapshots. The delta reader remains optional.
+        write = ("rpc.Write(historyCount)", "rpc.Write(itemBuy)", "rpc.Write(itemSell)",
+                 "rpc.Write(tradeCapacity)", "rpc.Write(requestedByOrder)", "rpc.Write(p.PriceHistory[h].Price)")
+        read = ("ctx.Read(historyCount)", "ctx.Read(row.CanBuy)", "ctx.Read(row.CanSell)",
+                "ctx.Read(row.TradeCapacity)", "ctx.Read(row.RequestedByOrder)", "row.History.Insert(historicalPrice)")
+        self.assertIn("rpc.Send(player, DDMProtocol.SNAPSHOT,", server)
+        for body, steps in ((server, write), (client, read)):
+            positions = [body.index(step) for step in steps]
+            self.assertEqual(positions, sorted(positions))
         self.assertIn('historyCount > DDMProtocol.MAX_HISTORY', client)
         self.assertIn('product.PriceHistory.RemoveOrdered(0)', server)
     def test_favorites_are_separate_from_loot_selection(self):
