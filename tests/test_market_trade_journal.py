@@ -23,5 +23,12 @@ class ServerTradeJournal(unittest.TestCase):
         fn=section("protected DDMAccount Account(", "protected int ResolveZone")
         self.assertLess(fn.index("if (!SaveHot())"),fn.index("m_Accounts.Insert"))
         self.assertIn("m_Config.StartingBalance",fn)
+    def test_cart_never_charges_above_confirmed_estimate(self):
+        cart = section("protected void BuyCart(", "protected void BuyBundle(")
+        check = "if (approvedTotal < total)"
+        self.assertLess(cart.index(check), cart.index("BeginEntry(entry, a.Id)"))
+        self.assertIn("BuyCart(player, a, zone, cart, cls.ToInt())", S)
+        menu = (Path(__file__).resolve().parents[1] / "DDM_Market/scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+        self.assertIn("p.DDMRequest(op, token, approvedTotal.ToString(),", menu)
 if __name__ == "__main__":
     unittest.main()

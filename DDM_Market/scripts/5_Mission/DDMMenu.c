@@ -293,7 +293,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_SentFilter = m_Filter;
 		MarkCartDirty();
 		m_DirtyPageLabel = true;
-		if (op == DDMProtocol.CART) { m_CheckoutPending = true; p.DDMRequest(op, token, cls, m_Page, m_Filter, m_Cart, m_SortMode, m_InventoryOnly, m_Category); }
+		if (op == DDMProtocol.CART) { int approvedTotal = CartTotal(); m_CheckoutPending = true; p.DDMRequest(op, token, approvedTotal.ToString(), m_Page, m_Filter, m_Cart, m_SortMode, m_InventoryOnly, m_Category); }
 		else if (op == DDMProtocol.SELL_BULK) p.DDMRequest(op, token, cls, m_Page, m_Filter, overrideCart, m_SortMode, m_InventoryOnly, m_Category);
 		else if (op == DDMProtocol.BUY_BUNDLE) p.DDMRequest(op, token, cls, m_Page, m_Filter, null, m_SortMode, m_InventoryOnly, m_Category, bundleAttachments);
 		else p.DDMRequest(op, token, cls, m_Page, m_Filter, null, m_SortMode, m_InventoryOnly, m_Category);

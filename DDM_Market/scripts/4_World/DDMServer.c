@@ -356,7 +356,7 @@ class DDMServer {
     if (token <= 0 || token != player.DDMQuoteToken || player.DDMQuoteZone != zone || player.DDMQuoteZoneRevision != EditorZoneRevision(zone) || player.DDMQuoteRevision != m_State.Revision || now - player.DDMQuoteTime > 30000) {
       Reply(player, a, "Quote expired or stock changed. Review new prices."); return;
     }
-    if (op == DDMProtocol.CART) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyCart(player, a, zone, cart); return; }
+    if (op == DDMProtocol.CART) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyCart(player, a, zone, cart, cls.ToInt()); return; }
     if (op == DDMProtocol.SELL_BULK) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); SellBulk(player, a, zone, cart); return; }
     if (op == DDMProtocol.BUY_BUNDLE) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyBundle(player, a, zone, cls, bundleAttachments); return; }
     if (player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Product not in current quote."); return; }
@@ -474,7 +474,7 @@ class DDMServer {
 		rpc.Send(player, DDMProtocol.SNAPSHOT, true, player.GetIdentity());
 	}
 
-  protected void BuyCart(PlayerBase player, DDMAccount a, int zone, array<string> cart) {
+  protected void BuyCart(PlayerBase player, DDMAccount a, int zone, array<string> cart, int approvedTotal) {
     if (!cart || cart.Count() < 1 || cart.Count() > DDMProtocol.MAX_CART) { Reply(player, a, "Invalid basket size."); return; }
     if (zone >= 0 && !m_Config.Zones[zone].AllowBuy) { Reply(player, a, "Buying disabled at this trader."); return; }
     ref map<string, int> planned = new map<string, int>();
@@ -492,6 +492,7 @@ class DDMServer {
       planned.Set(cls, count + 1); prices.Insert(price); total += price;
       entry += " | " + cls + ":" + price.ToString();
     }
+    if (approvedTotal < total) { Reply(player, a, "Basket price changed. Refresh or re-add items to review the new total."); return; }
     if (a.Balance < total) { Reply(player, a, "Insufficient credits for basket."); return; }
     if (!BeginEntry(entry, a.Id)) { Reply(player, null, "Storage error."); return; }
     int delivered = 0; int spent = 0;
