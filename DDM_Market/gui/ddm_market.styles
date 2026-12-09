@@ -13,6 +13,63 @@
         </Style>
     </Widget>
     <Widget Name="ButtonWidget">
+        <Style Name="DDMCard" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="fill_normal" />
+                <Item Name="Top" Image="fill_normal" />
+                <Item Name="RightTop" Image="fill_normal" />
+                <Item Name="Right" Image="fill_normal" />
+                <Item Name="RightBottom" Image="fill_normal" />
+                <Item Name="Bottom" Image="fill_normal" />
+                <Item Name="LeftBottom" Image="fill_normal" />
+                <Item Name="Left" Image="fill_normal" />
+                <Item Name="Center" Image="fill_normal" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="LeftTop" Image="fill_hover" />
+                <Item Name="Top" Image="fill_hover" />
+                <Item Name="RightTop" Image="fill_hover" />
+                <Item Name="Right" Image="fill_hover" />
+                <Item Name="RightBottom" Image="fill_hover" />
+                <Item Name="Bottom" Image="fill_hover" />
+                <Item Name="LeftBottom" Image="fill_hover" />
+                <Item Name="Left" Image="fill_hover" />
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="fill_hover" />
+                <Item Name="Top" Image="fill_hover" />
+                <Item Name="RightTop" Image="fill_hover" />
+                <Item Name="Right" Image="fill_hover" />
+                <Item Name="RightBottom" Image="fill_hover" />
+                <Item Name="Bottom" Image="fill_hover" />
+                <Item Name="LeftBottom" Image="fill_hover" />
+                <Item Name="Left" Image="fill_hover" />
+                <Item Name="Center" Image="fill_hover" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="LeftTop" Image="fill_active" />
+                <Item Name="Top" Image="fill_active" />
+                <Item Name="RightTop" Image="fill_active" />
+                <Item Name="Right" Image="fill_active" />
+                <Item Name="RightBottom" Image="fill_active" />
+                <Item Name="Bottom" Image="fill_active" />
+                <Item Name="LeftBottom" Image="fill_active" />
+                <Item Name="Left" Image="fill_active" />
+                <Item Name="Center" Image="fill_active" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="fill_disabled" />
+                <Item Name="Top" Image="fill_disabled" />
+                <Item Name="RightTop" Image="fill_disabled" />
+                <Item Name="Right" Image="fill_disabled" />
+                <Item Name="RightBottom" Image="fill_disabled" />
+                <Item Name="Bottom" Image="fill_disabled" />
+                <Item Name="LeftBottom" Image="fill_disabled" />
+                <Item Name="Left" Image="fill_disabled" />
+                <Item Name="Center" Image="fill_disabled" />
+            </State>
+        </Style>
         <Style Name="DDMFrame" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">
                 <Item Name="LeftTop" Image="edge_normal" />

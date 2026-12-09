@@ -6,6 +6,10 @@ ImageSetClass {
    mpix 1
    path "DDM_Market/gui/ddm_icons.edds"
   }
+  ImageSetTextureClass {
+   mpix 2
+   path "DDM_Market/gui/ddm_icons@2x.edds"
+  }
  }
  Images {
   ImageSetDefClass search {

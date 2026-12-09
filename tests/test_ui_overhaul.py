@@ -18,21 +18,26 @@ class CatalogDensity(unittest.TestCase):
         self.assertEqual(page_size, 12)
         indexes = [int(n) for n in re.findall(r"ButtonWidgetClass Card(\d+)\s*\{", LAYOUT)]
         self.assertEqual(indexes, list(range(page_size)))
-        for name in (r"Card(\d+)Active", r"CardGlyph(\d+)", r"CardTitle(\d+)", r"CardPrice(\d+)"):
+        for name in (r"Card(\d+)Active", r"CardTitle(\d+)", r"CardPrice(\d+)"):
             self.assertEqual([int(n) for n in re.findall(r"WidgetClass " + name + r"\s*\{", LAYOUT)], indexes)
 
-    def test_cards_fit_three_by_four_without_overlap(self):
+        self.assertEqual(len(re.findall(r"ItemPreviewWidgetClass CardPreview\s*\{", LAYOUT)), page_size)
+        self.assertNotRegex(LAYOUT, r"CardGlyph\d+[^\n]+visible 1")
+
+    def test_cards_fit_four_by_three_without_overlap(self):
         cards = [
             tuple(map(float, m))
             for m in re.findall(r"ButtonWidgetClass Card\d+\s*\{ " + RECT, LAYOUT)
         ]
-        self.assertEqual(len({c[0] for c in cards}), 3)
-        self.assertEqual(len({c[1] for c in cards}), 4)
+        self.assertEqual(len({c[0] for c in cards}), 4)
+        self.assertEqual(len({c[1] for c in cards}), 3)
+        left, top, width, height = self.bounds("CatalogSurface")
+        _, nav_y, _, _ = self.bounds("Next")
         for x, y, w, h in cards:
-            self.assertGreaterEqual(x, .184)
-            self.assertGreaterEqual(y, .220)
-            self.assertLessEqual(x + w, .659)
-            self.assertLess(y + h, .752)
+            self.assertGreaterEqual(x, left)
+            self.assertGreaterEqual(y, top)
+            self.assertLessEqual(x + w, left + width)
+            self.assertLess(y + h, min(top + height, nav_y))
         for (x, y, w, h), (a, b, c, d) in combinations(cards, 2):
             self.assertTrue(x + w <= a or a + c <= x or y + h <= b or b + d <= y)
 
@@ -40,7 +45,12 @@ class CatalogDensity(unittest.TestCase):
     def bounds(self, name):
         match = re.search(r"WidgetClass " + name + r"\s*\{ " + RECT, LAYOUT)
         self.assertIsNotNone(match, name)
-        return tuple(map(float, match.groups()))
+        x, y, w, h = map(float, match.groups())
+        end_of_line = LAYOUT.index("\n", match.end())
+        if "vexactsize 1" in LAYOUT[match.end():end_of_line]:
+            # Convert engine-pixel constraints to fractions of the 720p root.
+            h /= self.bounds("DDMRoot")[3] * 720
+        return x, y, w, h
 
     def assert_separate(self, *names):
         for (a, b) in combinations(names, 2):
@@ -54,19 +64,57 @@ class CatalogDensity(unittest.TestCase):
     def test_primary_zones_and_navigation_do_not_collide(self):
         self.assert_separate("CategoryPanel", "CatalogSurface", "DetailPanel", "BasketSurface", "FooterRule", "Status")
         self.assert_separate("MarketTab", "InventoryView", "FavoritesView", "OrdersTab", "OverviewTab", "Close", "Refresh", "Balance")
-        self.assert_separate("Search", "ClearSearch", "Sort", "MarketFilter", "CatalogHeading", "Card0")
-        self.assert_separate("Detail", "Preview", "AttachmentsToggle", "AttachmentSlotsPanel", "History", "Buy", "Sell", *[f"Metric{i}" for i in range(14)])
+        self.assert_separate("Search", "ClearSearch", "Sort", "MarketFilter", "CatalogTitle", "CatalogCount", "Card0")
+        # Specs children use the DetailSpecs coordinate space, not the Inspector's.
+        self.assert_separate("Detail", "Preview", "AttachmentsToggle", "DetailSpecs", "History", "Buy", "Sell")
+        self.assert_separate(*[f"Metric{i}" for i in range(14)])
+        menu = (ROOT / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+        _, top, _, normal_height = self.bounds("Preview")
+        _, shelf, _, shelf_height = self.bounds("AttachmentSlotsPanel")
+        attachment_height = float(re.search(r"if \(attachmentShelf\) previewHeight = ([\d.]+)", menu)[1])
+        shifted_top = float(re.search(r"m_DetailSpecs.SetPos\([\d.]+, ([\d.]+)\)", menu)[1])
+        self.assertLessEqual(top + attachment_height, shelf)
+        self.assertLessEqual(shelf + shelf_height, shifted_top)
+        self.assertLessEqual(top + normal_height, self.bounds("DetailSpecs")[1])
+        for i in range(14):
+            x, y, w, h = self.bounds(f"Metric{i}")
+            self.assertLessEqual(x + w, 1.001)
+            self.assertLessEqual(y + h, 1.001)
+        self.assertEqual(len(re.findall(r"TextWidgetClass MetricLabel\s*\{", LAYOUT)), 14)
 
     def test_action_controls_fit_a_720p_window(self):
         # Normalized layout dimensions only; engine font scaling still needs runtime checking.
         _, _, root_w, root_h = self.bounds("DDMRoot")
-        actions = ("CartAdd", "CartRemove", "CartClear", "CartCheckout")
+        actions = ("CartClear", "CartCheckout")
         for name in (*actions, "SelectLoot", "SellBulk", "ClearSearch", "Sort", "MarketFilter"):
             _, _, w, h = self.bounds(name)
             self.assertGreater(w * root_w * 1280, 40, name)
             self.assertGreater(h * root_h * 720, 30, name)
         self.assert_separate("CartContents", "CartSummary", *actions)
+        self.assert_separate("CartRemove", "CartQuantity", "CartAdd", "Buy", "Sell")
+        _, _, panel_w, panel_h = self.bounds("DetailPanel")
+        for name in ("CartRemove", "CartAdd"):
+            _, _, w, h = self.bounds(name)
+            self.assertGreaterEqual(w * root_w * panel_w * 1280, 32, name)
+            self.assertGreaterEqual(h * root_h * panel_h * 720, 30, name)
+        self.assertLessEqual(self.bounds("CartRemove")[0], self.bounds("CartQuantity")[0])
+        self.assertLessEqual(self.bounds("CartQuantity")[0], self.bounds("CartAdd")[0])
         self.assert_separate("InventoryValue", "InventorySelection", "SelectLoot", "SellBulk")
+
+    def test_visual_assets_keep_alpha_and_nonwhite_card_hover(self):
+        self.assertEqual(len(re.findall(r"ButtonWidgetClass Card\d+[^\n]+style DDMCard", LAYOUT)), 12)
+        self.assertRegex(LAYOUT, r'ImageWidgetClass CartGlyph[^\n]+mode blend "src alpha" 1')
+        styles = ET.parse(ROOT / "gui/ddm_market.styles")
+        card = styles.find("./Widget[@Name='ButtonWidget']/Style[@Name='DDMCard']")
+        self.assertIsNotNone(card)
+        palettes = {state.attrib["Name"]: state.find("./Item[@Name='Center']").attrib["Image"] for state in card}
+        self.assertEqual(palettes["Highlight"], "fill_hover")
+        self.assertEqual(palettes["Pushed"], "fill_active")
+        self.assertEqual(palettes["Disabled"], "fill_disabled")
+        atlas = (ROOT / "gui/ddm_icons.imageset").read_text(encoding="ascii")
+        self.assertIn("mpix 2", atlas)
+        self.assertIn("DDM_Market/gui/ddm_icons@2x.edds", atlas)
+        self.assertTrue((ROOT / "gui/ddm_icons@2x.edds").is_file())
 
     def test_primary_style_names_real_atlas_entries(self):
         styles = ET.parse(ROOT / "gui/ddm_market.styles")

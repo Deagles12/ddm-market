@@ -14,6 +14,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 	protected bool m_Delete;
 	protected bool m_LoadAppearance;
 	protected bool m_Advanced;
+	protected bool m_GameplaySuppressed;
 
 	protected bool m_DirtyTraders;
 	protected bool m_DirtyItems;
@@ -42,6 +43,15 @@ class DDMEditorMenu extends UIScriptedMenu {
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close editor");
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Prev"), "Previous page");
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Place"), "Confirm a captured spawn position after stepping clear");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("SaveItem"), "Save permissions, prices and stock for this trader only");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("EnableAll"), "Enable every product matching the current filter");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("DisableAll"), "Disable every product matching the current filter");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Model"), "Cycle between male, female and terminal traders");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("OpenTrader"), "Load the highlighted trader and its catalog");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("LoadItem"), "Load the highlighted product into the item rule panel");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("ItemDynamic"), "Use the market price curve instead of a fixed price");
+		m_Icons.Tip(layoutRoot.FindAnyWidget("Cancel"), "Discard the captured placement without moving the trader");
 		SetAdvanced(false);
 		MarkAllDirty();
 		return layoutRoot;
@@ -51,6 +61,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 		super.OnShow();
 		if (!m_Status || !m_Traders || !m_Items) return;
 		layoutRoot.Show(true);
+		SuppressGameplay();
 		Print("[DDM UI] Editor opened");
 		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
 		if (!player) return;
@@ -60,8 +71,33 @@ class DDMEditorMenu extends UIScriptedMenu {
 	}
 
 	override void OnHide() {
+		RestoreGameplay();
 		Print("[DDM UI] Editor closed");
 		super.OnHide();
+	}
+
+	void ~DDMEditorMenu() { RestoreGameplay(); }
+	protected void SuppressGameplay() {
+		if (m_GameplaySuppressed || !GetGame()) return;
+		Mission mission = GetGame().GetMission();
+		if (!mission) return;
+		mission.AddActiveInputExcludes({"menu"});
+		mission.AddActiveInputRestriction(EInputRestrictors.INVENTORY);
+		Hud hud = mission.GetHud();
+		if (hud) { hud.ShowHudUI(false); hud.ShowQuickbarUI(false); }
+		GetGame().GetUIManager().ShowUICursor(true);
+		m_GameplaySuppressed = true;
+	}
+	protected void RestoreGameplay() {
+		if (!m_GameplaySuppressed) return;
+		m_GameplaySuppressed = false;
+		if (!GetGame()) return;
+		Mission mission = GetGame().GetMission();
+		if (!mission) return;
+		mission.RemoveActiveInputExcludes({"menu"}, true);
+		mission.RemoveActiveInputRestriction(EInputRestrictors.INVENTORY);
+		Hud hud = mission.GetHud();
+		if (hud) { hud.ShowHudUI(true); hud.ShowQuickbarUI(true); }
 	}
 
 	override void Update(float timeslice) {
@@ -71,7 +107,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
 		if (!player || !player.IsAlive() || player.IsUnconscious() || GetUApi().GetInputByID(UAUIBack).LocalPress()) { Close(); return; }
 		if (m_Seen == player.DDMEditorClientRevision) {
-			ApplyDirty();
+			if (m_Snapshot) ApplyDirty();
 			return;
 		}
 		m_Seen = player.DDMEditorClientRevision;
@@ -103,13 +139,16 @@ class DDMEditorMenu extends UIScriptedMenu {
 		m_Advanced = open;
 		Widget panel = layoutRoot.FindAnyWidget("AdvancedFields");
 		if (panel) panel.Show(open);
+		ButtonWidget more = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Advanced"));
+		if (more && open) more.SetText("Hide prices & stock");
+		else if (more) more.SetText("Show prices & stock");
 	}
 	protected void ModelLabel() {
 		ButtonWidget modelButton = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Model"));
 		if (!modelButton) return;
-		string caption = "MODEL: MALE";
-		if (m_Model == "DDM_TraderFemale") caption = "MODEL: FEMALE";
-		if (m_Model == "DDM_TradeTerminal") caption = "MODEL: TERMINAL";
+		string caption = "Model: male";
+		if (m_Model == "DDM_TraderFemale") caption = "Model: female";
+		if (m_Model == "DDM_TradeTerminal") caption = "Model: terminal";
 		modelButton.SetText(caption);
 	}
 	protected DDMEditorTraderRow CurrentTrader() {
@@ -156,6 +195,14 @@ class DDMEditorMenu extends UIScriptedMenu {
 	protected void ApplyTraders() {
 		Widget body = layoutRoot.FindAnyWidget("Body");
 		if (body) body.Show(m_Snapshot.Authorized);
+		Widget gate = layoutRoot.FindAnyWidget("AccessGate");
+		if (gate) gate.Show(!m_Snapshot.Authorized);
+		if (!m_Snapshot.Authorized) {
+			TextWidget title = TextWidget.Cast(layoutRoot.FindAnyWidget("GateTitle"));
+			TextWidget note = TextWidget.Cast(layoutRoot.FindAnyWidget("GateNote"));
+			if (title) title.SetText("Editor unavailable");
+			if (note) note.SetText("Server administrator access is required.");
+		}
 		if (!m_Snapshot.Authorized) return;
 		if (m_Selected != m_Snapshot.Selected) ClearItemSelection();
 		m_Selected = m_Snapshot.Selected;
@@ -166,7 +213,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 			DDMEditorTraderRow row = m_Snapshot.Traders[i];
 			string state = "ON";
 			if (!row.Enabled) state = "OFF";
-			m_Traders.AddItem(string.Format("%1 | %2 | %3 items | %4", row.Name, state, row.Count, row.Model), null, 0);
+			m_Traders.AddItem(string.Format("%1   /   %2   /   %3 items", row.Name, state, row.Count), null, 0);
 			if (row.Id == m_Selected) selectedRow = i;
 		}
 		if (selectedRow >= 0) m_Traders.SelectRow(selectedRow);
@@ -179,7 +226,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 			DDMEditorItemRow item = m_Snapshot.Items[k];
 			string mark = "OFF";
 			if (item.Rule.Enabled) mark = "ON";
-			m_Items.AddItem(string.Format("%1 | %2 | %3 | %4/%5", mark, item.Label, item.Category, item.Stock, item.Capacity), null, 0);
+			m_Items.AddItem(string.Format("%1   /   %2   /   %3   /   Stock %4/%5", item.Label, item.Category, mark, item.Stock, item.Capacity), null, 0);
 			if (item.ClassName == m_CurrentItem) { m_Items.SelectRow(k); foundItem = true; }
 		}
 		if (!foundItem && m_CurrentItem != "") ClearItemSelection();
@@ -188,7 +235,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 	protected void ApplySelected() {
 		DDMEditorTraderRow trader = CurrentTrader();
 		if (trader) {
-			m_SelectedLabel.SetText(trader.Name + "  |  " + trader.Position.ToString());
+			m_SelectedLabel.SetText("TRADER  /  " + trader.Name);
 			if (m_LoadAppearance) SetAppearance(trader);
 		} else {
 			m_Selected = "";
@@ -206,7 +253,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 
 	protected void ApplyPageInfo() {
 		TextWidget page = TextWidget.Cast(layoutRoot.FindAnyWidget("PageInfo"));
-		if (page) page.SetText(string.Format("PAGE %1  |  %2 ITEMS", m_Page + 1, m_Snapshot.Total));
+		if (page) page.SetText(string.Format("Page %1   /   %2 items", m_Page + 1, m_Snapshot.Total));
 	}
 
 	protected void ApplyItemFields() {
@@ -219,8 +266,24 @@ class DDMEditorMenu extends UIScriptedMenu {
 
 	protected void ApplyStatus() {
 		m_Status.SetText(m_Snapshot.Status);
+		if (!m_Snapshot.Authorized) return;
+		bool trader = CurrentTrader() != null;
+		AllowControl("SaveTrader", trader);
+		AllowControl("Move", trader);
+		AllowControl("Duplicate", trader);
+		AllowControl("Toggle", trader);
+		AllowControl("Delete", trader);
+		AllowControl("Place", m_Snapshot.Captured && !m_Snapshot.Pending);
+		AllowControl("Cancel", m_Snapshot.Captured);
+		AllowControl("Prev", m_Page > 0);
+		AllowControl("Next", (m_Page + 1) * DDMEditorProtocol.PAGE_SIZE < m_Snapshot.Total);
+		AllowControl("SaveItem", trader && CurrentItemOnPage());
 	}
 
+	protected void AllowControl(string key, bool allowed) {
+		Widget control = layoutRoot.FindAnyWidget(key);
+		if (control) control.Enable(allowed);
+	}
 	protected void SetAppearance(DDMEditorTraderRow row) {
 		WriteText("TraderName", row.Name);
 		WriteText("Outfit", row.Outfit);
@@ -229,6 +292,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 	}
 	protected void ClearItemSelection() {
 		m_CurrentItem = "";
+		AllowControl("SaveItem", false);
 		WriteText("ItemClass", "");
 		Check("ItemEnabled", false); Check("ItemBuy", false); Check("ItemSell", false); Check("ItemDynamic", false);
 		WriteText("BuyValue", ""); WriteText("SellValue", "");
@@ -288,6 +352,7 @@ class DDMEditorMenu extends UIScriptedMenu {
 		if (index < 0 || index >= m_Snapshot.Items.Count()) return;
 		DDMEditorItemRow row = m_Snapshot.Items[index];
 		m_CurrentItem = row.ClassName;
+		AllowControl("SaveItem", CurrentTrader() != null);
 		WriteText("ItemClass", row.ClassName);
 		Check("ItemEnabled", row.Rule.Enabled); Check("ItemBuy", row.Rule.Buy); Check("ItemSell", row.Rule.Sell); Check("ItemDynamic", row.Rule.Dynamic);
 		WriteText("BuyValue", row.Rule.BuyPrice.ToString()); WriteText("SellValue", row.Rule.SellPrice.ToString());

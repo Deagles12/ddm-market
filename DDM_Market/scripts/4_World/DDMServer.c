@@ -325,7 +325,10 @@ class DDMServer {
   }
 
   // Main market RPC handler
-  void Handle(PlayerBase player, PlayerIdentity sender, int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category, map<string, string> bundleAttachments = null) {
+  void Handle(PlayerBase player, PlayerIdentity sender, DDMTradePayload payload, int op, int token, string cls, int page, string filter, int sort, bool inventoryOnly, string category) {
+    if (!payload) return;
+    array<string> cart = payload.Entries;
+    map<string, string> bundleAttachments = payload.Attachments;
     if (!GetGame().IsServer() || !player || !sender || !player.GetIdentity()) return;
     if (sender.GetId() != player.GetIdentity().GetId()) return;
     int now = GetGame().GetTime();
@@ -358,7 +361,7 @@ class DDMServer {
     }
     if (op == DDMProtocol.CART) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyCart(player, a, zone, cart, cls.ToInt()); return; }
     if (op == DDMProtocol.SELL_BULK) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); SellBulk(player, a, zone, cart); return; }
-    if (op == DDMProtocol.BUY_BUNDLE) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyBundle(player, a, zone, cls, bundleAttachments); return; }
+    if (op == DDMProtocol.BUY_BUNDLE) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyBundle(player, a, zone, cls, bundleAttachments, payload.BundleCeiling); return; }
     if (player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Product not in current quote."); return; }
     player.DDMQuoteToken = 0;
     MarkIdempotent(requestId);
@@ -452,12 +455,12 @@ class DDMServer {
 			int stock = GetZoneStock(zone, p);
 			int offerBuy = EditorBuyPrice(zone, p, stock);
 			int offerSell = EditorSellPrice(zone, p, Math.Min(stock + 1, EditorCapacity(zone, p)));
-			rpc.Write(offerBuy); rpc.Write(offerSell); rpc.Write(stock); rpc.Write(EditorCapacity(zone, p)); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
+			rpc.Write(offerBuy); rpc.Write(offerSell); rpc.Write(stock); rpc.Write(p.Capacity); rpc.Write(p.BaseBuy); rpc.Write(demand); rpc.Write(trend);
 			DDMInventoryRow ownedRow = m_ReplyInventoryByClass.Get(p.ClassName);
 			int carriedCount = 0;
 			int sellable = 0;
 			if (ownedRow) { carriedCount = ownedRow.Count; sellable = ownedRow.Sellable; }
-			bool stableBuy = p.Pricing != null || EditorFixedBuy(zone, p.ClassName);
+			bool stableBuy = (p.Pricing && p.Stats && p.Stats.Price > 0) || EditorFixedBuy(zone, p.ClassName);
 			bool itemBuy = allowBuy && EditorAllows(zone, p.ClassName, DDMProtocol.BUY);
 			bool itemSell = allowSell && EditorAllows(zone, p.ClassName, DDMProtocol.SELL);
 			int tradeCapacity = EditorCapacity(zone, p);
@@ -475,7 +478,9 @@ class DDMServer {
 	}
 
   protected void BuyCart(PlayerBase player, DDMAccount a, int zone, array<string> cart, int approvedTotal) {
-    if (!cart || cart.Count() < 1 || cart.Count() > DDMProtocol.MAX_CART) { Reply(player, a, "Invalid basket size."); return; }
+    if (!cart) { Print("[DDM] CART rejected: missing payload"); Reply(player, a, "Basket payload missing."); return; }
+    int basketCount = cart.Count();
+    if (basketCount < 1 || basketCount > DDMProtocol.MAX_CART) { Print("[DDM] CART rejected: entries=" + basketCount.ToString()); Reply(player, a, "Invalid basket size."); return; }
     if (zone >= 0 && !m_Config.Zones[zone].AllowBuy) { Reply(player, a, "Buying disabled at this trader."); return; }
     ref map<string, int> planned = new map<string, int>();
     ref array<int> prices = new array<int>();
@@ -517,7 +522,7 @@ class DDMServer {
     Reply(player, a, string.Format("Purchased %1/%2 items for %3 credits. Undelivered items not charged.", delivered, cart.Count(), spent), delivered);
   }
 
-  protected void BuyBundle(PlayerBase player, DDMAccount a, int zone, string weaponClass, map<string, string> attachments) {
+  protected void BuyBundle(PlayerBase player, DDMAccount a, int zone, string weaponClass, map<string, string> attachments, int approvedTotal) {
     if (!attachments) { Reply(player, a, "No attachments specified."); return; }
     if (zone >= 0 && !m_Config.Zones[zone].AllowBuy) { Reply(player, a, "Buying disabled at this trader."); return; }
     DDMProduct weaponProduct = FindProduct(weaponClass);
@@ -541,7 +546,7 @@ class DDMServer {
     foreach (string slotName, string attClass: attachments) {
       if (attClass == "") continue;
       DDMProduct attProduct = FindProduct(attClass);
-      if (!attProduct || !AllowsProduct(zone, attProduct) || !EditorAllows(zone, attClass, DDMProtocol.BUY)) {
+      if (!attProduct || attachmentProducts.Contains(attClass) || player.DDMQuotedClasses.Find(attClass) == -1 || !AllowsProduct(zone, attProduct) || !EditorAllows(zone, attClass, DDMProtocol.BUY)) {
         Reply(player, a, "Attachment not available: " + attClass); return;
       }
       int attStock = GetZoneStock(zone, attProduct);
@@ -552,6 +557,7 @@ class DDMServer {
       totalPrice += attPrice;
     }
 
+    if (totalPrice < 1 || totalPrice > approvedTotal) { Reply(player, a, "Bundle price changed. Review the quote."); return; }
     if (a.Balance < totalPrice) { Reply(player, a, "Insufficient credits for bundle."); return; }
 
     // Check inventory space - weapon + attachments need to fit

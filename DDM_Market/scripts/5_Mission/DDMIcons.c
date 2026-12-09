@@ -2,6 +2,7 @@ class DDMMetricCell {
 	Widget Root;
 	ImageWidget Glyph;
 	TextWidget Number;
+	TextWidget Label;
 	string GlyphName;
 };
 
@@ -25,6 +26,7 @@ class DDMIconRack {
 			entry.Root = cell;
 			entry.Glyph = ImageWidget.Cast(cell.FindAnyWidget("MetricGlyph"));
 			entry.Number = TextWidget.Cast(cell.FindAnyWidget("MetricNumber"));
+			entry.Label = TextWidget.Cast(cell.FindAnyWidget("MetricLabel"));
 			if (entry.Glyph && entry.Number) m_Cells.Insert(entry);
 			cell.Show(false);
 		}
@@ -40,18 +42,38 @@ class DDMIconRack {
 		if (value == "" || m_Next >= m_Cells.Count()) return;
 		DDMMetricCell cell = m_Cells[m_Next++];
 		if (cell.GlyphName != icon) {
-			cell.Glyph.LoadImageFile(0, "set:ddm_icons image:" + icon);
+			string art = icon;
+			if (icon == "buy" || icon == "sell") art = "coins";
+			cell.Glyph.LoadImageFile(0, "set:ddm_icons image:" + art);
 			cell.Glyph.SetImage(0);
 			cell.Glyph.SetColor(GlyphColor(icon));
 			cell.GlyphName = icon;
 		}
 		cell.Number.SetText(value);
+		if (cell.Label) cell.Label.SetText(MetricLabel(icon));
 		cell.Root.Show(true);
 		Tip(cell.Root, tip);
 	}
 
+	static string MetricLabel(string icon) {
+		if (icon == "buy") return "Buy price";
+		if (icon == "sell") return "Sell price";
+		if (icon == "stock") return "In stock";
+		if (icon == "grid") return "Size";
+		if (icon == "yield") return "CR / cell";
+		if (icon == "demand") return "Demand";
+		if (icon == "up" || icon == "down") return "Price trend";
+		if (icon == "shield") return "Condition";
+		if (icon == "weight") return "Weight";
+		if (icon == "ammo") return "Capacity";
+		if (icon == "liquid") return "Volume";
+		if (icon == "stack") return "Quantity";
+		if (icon == "cargo") return "Cargo cells";
+		if (icon == "caliber") return "Caliber";
+		return "Value";
+	}
 	static int GlyphColor(string icon) {
-		if (icon == "coins") return 0xFFF5C451;
+		if (icon == "coins" || icon == "buy" || icon == "sell") return 0xFFDFC18D;
 		if (icon == "up" || icon == "yield") return 0xFF5FD97F;
 		if (icon == "down") return 0xFFE86F5E;
 		if (icon == "demand") return 0xFFF2B544;

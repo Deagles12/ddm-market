@@ -33,6 +33,15 @@ class MarketUiFlow(unittest.TestCase):
         self.assertNotIn("CreateObjectEx(className", SOURCE.split("protected void ToggleTryOn", 1)[1])
         self.assertIn("m_PreviewRefreshAt", SOURCE)
 
+    def test_card_models_are_bounded_and_released_before_menu_exit(self):
+        setup = SOURCE.split("override Widget Init()", 1)[1].split("override void OnShow()", 1)[0]
+        self.assertIn("i < DDMProtocol.MAX_ROWS", setup)
+        teardown = SOURCE.split("protected void ReleaseCardPreview", 1)[1].split("protected void QueueCardPreview", 1)[0]
+        self.assertLess(teardown.index("SetItem(null)"), teardown.index("ObjectDelete("))
+        self.assertIn('QueueCardPreview(k, "")', SOURCE)
+        self.assertIn('foreach (DDMCardPreview thumbnail: m_CardPreviews) ReleaseCardPreview(thumbnail);', SOURCE)
+        self.assertIn('if (m_Tab == 2 && row.Owned <= 0) continue;', SOURCE)
+
     def test_live_rpc_actions_require_confirmed_page(self):
         self.assertIn("m_Page == m_Snapshot.Page", SOURCE)
         self.assertIn("m_Filter == m_SentFilter && !m_LocalFilterActive", SOURCE)

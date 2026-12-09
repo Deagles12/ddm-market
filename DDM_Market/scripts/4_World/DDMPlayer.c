@@ -1,3 +1,10 @@
+// One owning envelope retains counted RPC entries until synchronous dispatch finishes.
+class DDMTradePayload {
+ int BundleCeiling;
+ ref array<string> Entries = new array<string>();
+ ref map<string, string> Attachments = new map<string, string>();
+};
+
 class DDMActionTrade extends ActionInteractBase {
  void DDMActionTrade() {
   m_CommandUID = DayZPlayerConstants.CMD_ACTIONMOD_INTERACTONCE;
@@ -44,7 +51,7 @@ modded class PlayerBase {
 	int DDMLastFullSnapshotRev;
 	bool DDMAwaitingDelta;
 	
-	void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category, map<string, string> bundleAttachments = null) {
+	void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category, map<string, string> bundleAttachments = null, int approvedBundle = 0) {
 		ScriptRPC rpc = new ScriptRPC();
 		rpc.Write(op); rpc.Write(token); rpc.Write(cls); rpc.Write(page); rpc.Write(filter); rpc.Write(sort); rpc.Write(inventoryOnly);
 		int count = 0; if (cart) count = cart.Count();
@@ -61,6 +68,7 @@ modded class PlayerBase {
 		} else {
 			rpc.Write(0);
 		}
+		if (op == DDMProtocol.BUY_BUNDLE) rpc.Write(approvedBundle);
 		rpc.Send(this, DDMProtocol.REQUEST, true, null);
 	}
 	override void OnRPC(PlayerIdentity sender, int rpc_type, ParamsReadContext ctx) {
@@ -70,24 +78,42 @@ modded class PlayerBase {
 			if (!ctx.Read(op) || !ctx.Read(token) || !ctx.Read(cls) || !ctx.Read(page) || !ctx.Read(filter) || cls.Length() > 80 || filter.Length() > 64 || page < 0 || page >= DDMProtocol.MAX_PRODUCTS) return;
 			int sort; bool inventoryOnly;
 			if (!ctx.Read(sort) || sort < 0 || sort > 2 || !ctx.Read(inventoryOnly)) return;
-			int count;
-			if (!ctx.Read(count) || count < 0 || count > DDMProtocol.MAX_CART || ((op == DDMProtocol.CART || op == DDMProtocol.SELL_BULK) && count == 0) || (op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE && count != 0)) return;
-			ref array<string> cart = new array<string>();
-			for (int j = 0; j < count; j++) { string entry; if (!ctx.Read(entry) || entry == "" || entry.Length() > 80) return; cart.Insert(entry); }
+			int wireCount = 0;
+			if (!ctx.Read(wireCount)) return;
+			if (wireCount < 0) return;
+			if (wireCount > DDMProtocol.MAX_CART) return;
+			bool needsEntries = op == DDMProtocol.CART || op == DDMProtocol.SELL_BULK;
+			if (needsEntries && wireCount == 0) return;
+			if (!needsEntries && wireCount != 0) return;
+
+			ref array<string> decodedEntries = new array<string>();
+			int itemIndex = 0;
+			while (itemIndex < wireCount) {
+				string decodedClass = "";
+				if (!ctx.Read(decodedClass)) return;
+				if (decodedClass == "") return;
+				if (decodedClass.Length() > 80) return;
+				decodedEntries.Insert(decodedClass);
+				itemIndex++;
+			}
+			DDMTradePayload payload = new DDMTradePayload();
+			payload.Entries = decodedEntries;
 			string category;
 			if (!ctx.Read(category) || category.Length() > 40) return;
 			// Read bundle attachments for BUY_BUNDLE
-			map<string, string> bundleAttachments = new map<string, string>();
+			if (payload.Entries.Count() != wireCount) return;
 			if (op == DDMProtocol.BUY_BUNDLE) {
 				int attCount;
-				if (!ctx.Read(attCount) || attCount < 0 || attCount > 6) return;
+				if (!ctx.Read(attCount) || attCount < 1 || attCount > 6 || wireCount != 0) return;
 				for (int a = 0; a < attCount; a++) {
 					string slotName; string attClass;
 					if (!ctx.Read(slotName) || !ctx.Read(attClass) || slotName.Length() > 32 || attClass.Length() > 80) return;
-					bundleAttachments.Set(slotName, attClass);
+					if (slotName == "" || attClass == "" || payload.Attachments.Contains(slotName)) return;
+					payload.Attachments.Set(slotName, attClass);
 				}
+				if (!ctx.Read(payload.BundleCeiling) || payload.BundleCeiling < 1 || payload.BundleCeiling > DDMProtocol.MAX_MONEY) return;
 			}
-			DDMServer.Get().Handle(this, sender, op, token, cls, page, filter, cart, sort, inventoryOnly, category, bundleAttachments);
+			DDMServer.Get().Handle(this, sender, payload, op, token, cls, page, filter, sort, inventoryOnly, category);
 			return;
 		}
    if (rpc_type == DDMProtocol.SNAPSHOT) {

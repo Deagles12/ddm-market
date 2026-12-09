@@ -1,104 +1,83 @@
-  FrameWidgetClass Root { position 0.04 0.075 size 0.92 0.85 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
- {
-  PanelWidgetClass Backdrop { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
-  TextWidgetClass Title { position 0.025 0.018 size 0.6 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM MARKET / EDITOR" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 26 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
-  ButtonWidgetClass Close { position 0.86 0.025 size 0.115 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:close" ignorepointer 1 }
-   }
+  FrameWidgetClass Root { position 0.0550 0.0720 size 0.8900 0.8560 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
+  {
+  PanelWidgetClass Backdrop { position 0.0000 0.0000 size 1.0000 1.0000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+  TextWidgetClass Title { position 0.0180 0.0180 size 0.3100 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Market editor" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 23 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass Context { position 0.0190 0.0580 size 0.2700 0.0240 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ADMINISTRATION" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+  ButtonWidgetClass Close { position 0.9110 0.0250 size 0.0730 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Close" font "gui/fonts/MetronBook" }
+  TextWidgetClass Status { position 0.0180 0.9470 size 0.5200 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checking server access..." font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 15 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass HoverHint { position 0.5300 0.9470 size 0.4500 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" right "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  FrameWidgetClass AccessGate { position 0.2700 0.3630 size 0.4600 0.2150 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
+  {
+   PanelWidgetClass GateSurface { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+   TextWidgetClass GateKicker { position 0.0600 0.1000 size 0.8800 0.1500 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SERVER ACCESS" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+   TextWidgetClass GateTitle { position 0.0600 0.2900 size 0.8800 0.2200 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checking permissions" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 19 "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+   TextWidgetClass GateNote { position 0.0600 0.5600 size 0.8800 0.2600 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Waiting for the trader registry." font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 15 "text valign" center color .70 .72 .65 1 ignorepointer 1 }
   }
-  TextWidgetClass Status { position 0.025 0.935 size 0.94 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checking server access..." color 1 1 1 1 ignorepointer 1 }
-  TextWidgetClass HoverHint { position .34 .085 size .46 .05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 color 1 1 1 1 ignorepointer 1 }
-  FrameWidgetClass Body { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
- {
-  TextWidgetClass SelectedLabel { position 0.025 0.09 size 0.94 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select a trader" color 1 1 1 1 ignorepointer 1 }
-  TextListboxWidgetClass Traders { position 0.025 0.15 size 0.31 0.3 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
-  TextListboxWidgetClass Items { position 0.36 0.26 size 0.615 0.31 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
-  ButtonWidgetClass Create { position 0.025 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
-    TextWidgetClass CreateLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "New trader" color 1 1 1 1 ignorepointer 1 }
-   }
-  }
-  ButtonWidgetClass OpenTrader { position 0.185 0.46 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED" style Empty }
-  ButtonWidgetClass Move { position 0.025 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MOVE HERE" style Empty }
-  ButtonWidgetClass Duplicate { position 0.185 0.52 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DUPLICATE" style Empty }
-  ButtonWidgetClass Toggle { position 0.025 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE / DISABLE" style Empty }
-  ButtonWidgetClass Delete { position 0.185 0.58 size 0.15 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:trash" ignorepointer 1 }
-   }
-  }
-  TextWidgetClass TraderNameLabel { position 0.025 0.64 size 0.3 0.028 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "NAME" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass TraderName { position 0.025 0.67 size 0.31 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass Model { position 0.025 0.723 size 0.31 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MODEL: MALE" style Empty }
-  TextWidgetClass OutfitLabel { position 0.025 0.773 size 0.31 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLOTHING CLASSNAMES, COMMA SEPARATED" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass Outfit { position 0.025 0.802 size 0.31 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass SaveTrader { position 0.025 0.849 size 0.095 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SAVE" style Empty }
-  ButtonWidgetClass Place { position 0.122 0.849 size 0.117 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CONFIRM SPAWN" style Empty }
-  ButtonWidgetClass Cancel { position 0.241 0.849 size 0.094 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CANCEL" style Empty }
-  TextWidgetClass SearchLabel { position 0.36 0.145 size 0.245 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SEARCH LABEL OR CLASSNAME" color 1 1 1 1 ignorepointer 1 }
-  TextWidgetClass CategoryLabel { position 0.615 0.145 size 0.19 0.025 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CATEGORY" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass Search { position 0.36 0.174 size 0.245 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  EditBoxWidgetClass Category { position 0.615 0.174 size 0.19 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass Filter { position 0.819 0.174 size 0.155 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:filter" ignorepointer 1 }
-   }
-  }
-  CheckBoxWidgetClass ActiveOnly { position 0.36 0.224 size 0.13 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ACTIVE ONLY" }
-  ButtonWidgetClass EnableAll { position 0.505 0.221 size 0.22 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ENABLE MATCHED" style Empty }
-  ButtonWidgetClass DisableAll { position 0.738 0.221 size 0.236 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DISABLE MATCHED" style Empty }
-  ButtonWidgetClass Prev { position 0.36 0.575 size 0.09 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:left" ignorepointer 1 }
-   }
-  }
-  TextWidgetClass PageInfo { position 0.47 0.582 size 0.31 0.04 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "PAGE 1" color 1 1 1 1 ignorepointer 1 }
-  ButtonWidgetClass Next { position 0.881 0.575 size 0.093 0.045 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .38 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:right" ignorepointer 1 }
-   }
-  }
-  ButtonWidgetClass LoadItem { position 0.36 0.625 size 0.225 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "EDIT SELECTED ITEM" style Empty }
-  ButtonWidgetClass SaveItem { position 0.594 0.625 size 0.19 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "APPLY RULE" style Empty }
-  ButtonWidgetClass Advanced { position 0.795 0.625 size 0.179 0.05 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:settings" ignorepointer 1 }
-    TextWidgetClass AdvancedLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Options" color 1 1 1 1 ignorepointer 1 }
-   }
-  }
-  CheckBoxWidgetClass ItemEnabled { position 0.36 0.685 size 0.13 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ITEM ON" }
-  CheckBoxWidgetClass ItemBuy { position 0.5 0.685 size 0.12 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY" }
-  CheckBoxWidgetClass ItemSell { position 0.63 0.685 size 0.12 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL" }
-  CheckBoxWidgetClass ItemDynamic { position 0.76 0.685 size 0.17 0.035 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DYNAMIC" }
-  TextWidgetClass ClassLabel { position 0.36 0.735 size 0.3 0.027 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "CLASSNAME" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass ItemClass { position 0.36 0.763 size 0.31 0.06 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" }
-  ButtonWidgetClass AddClass { position 0.68 0.763 size 0.14 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
-    TextWidgetClass AddClassLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Class" color 1 1 1 1 ignorepointer 1 }
-   }
-  }
-  ButtonWidgetClass AddHands { position 0.829 0.763 size 0.145 0.048 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" style Empty
-   {
-    ImageWidgetClass Glyph { position .12 .12 size 26 26 hexactpos 0 vexactpos 0 hexactsize 1 vexactsize 1 image0 "set:ddm_icons image:plus" ignorepointer 1 }
-    TextWidgetClass AddHandsLabel { position .34 0 size .64 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Hands" color 1 1 1 1 ignorepointer 1 }
-   }
-  }
-  FrameWidgetClass AdvancedFields { position 0 0 size 1 1 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
- {
-  TextWidgetClass BuyValueLabel { position 0.36 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "BUY PRICE" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass BuyValue { position 0.36 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
-  TextWidgetClass SellValueLabel { position 0.515 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "SELL PRICE" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass SellValue { position 0.515 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
-  TextWidgetClass InitialValueLabel { position 0.67 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "INITIAL STOCK" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass InitialValue { position 0.67 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-1" }
-  TextWidgetClass MaxValueLabel { position 0.825 0.825 size 0.14 0.026 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MAX STOCK" color 1 1 1 1 ignorepointer 1 }
-  EditBoxWidgetClass MaxValue { position 0.825 0.855 size 0.14 0.055 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "0" }
  }
+  FrameWidgetClass Body { position 0.0000 0.0000 size 1.0000 1.0000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
+  {
+  PanelWidgetClass TraderSurface { position 0.0130 0.1030 size 0.2580 0.8240 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+  PanelWidgetClass CatalogSurface { position 0.2780 0.1030 size 0.4400 0.8240 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+  PanelWidgetClass RulesSurface { position 0.7250 0.1030 size 0.2620 0.8240 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
+  TextWidgetClass TraderHeading { position 0.0240 0.1160 size 0.2000 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Traders" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 19 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass TraderListCaption { position 0.0240 0.1620 size 0.2310 0.0280 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "REGISTERED TRADERS" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+  TextListboxWidgetClass Traders { position 0.0240 0.1980 size 0.2350 0.1500 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
+  ButtonWidgetClass Create { position 0.0240 0.3540 size 0.1130 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "New trader" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass OpenTrader { position 0.1440 0.3540 size 0.1150 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Open trader" font "gui/fonts/MetronBook" }
+  TextWidgetClass AppearanceHeading { position 0.0240 0.4190 size 0.2350 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Appearance" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass TraderNameLabel { position 0.0240 0.4650 size 0.1150 0.0260 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Display name" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass TraderName { position 0.0240 0.4950 size 0.2350 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Model { position 0.0240 0.5400 size 0.2350 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Model: male" font "gui/fonts/MetronBook" }
+  TextWidgetClass OutfitLabel { position 0.0240 0.5900 size 0.2360 0.0280 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Outfit classes (comma separated)" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass Outfit { position 0.0240 0.6190 size 0.2350 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass SaveTrader { position 0.0240 0.6690 size 0.2350 0.0430 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPrimary text "Save changes" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Move { position 0.0240 0.7380 size 0.1130 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Move here" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Duplicate { position 0.1440 0.7380 size 0.1150 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Duplicate" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Toggle { position 0.0240 0.7890 size 0.1130 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Toggle trader" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Delete { position 0.1440 0.7890 size 0.1150 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Delete trader" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Place { position 0.0240 0.8530 size 0.1130 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Confirm spawn" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Cancel { position 0.1440 0.8530 size 0.1150 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Cancel draft" font "gui/fonts/MetronBook" }
+  TextWidgetClass CatalogHeading { position 0.2917 0.1160 size 0.1785 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Catalog" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 19 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass SelectedLabel { position 0.2917 0.1620 size 0.4085 0.0280 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Select a trader" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+  TextWidgetClass SearchLabel { position 0.2917 0.2030 size 0.2016 0.0270 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Name or classname" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  TextWidgetClass CategoryLabel { position 0.5090 0.2030 size 0.1124 0.0270 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Category" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass Search { position 0.2917 0.2350 size 0.2079 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  EditBoxWidgetClass Category { position 0.5090 0.2350 size 0.1103 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Filter { position 0.6287 0.2320 size 0.0746 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Filter" font "gui/fonts/MetronBook" }
+  CheckBoxWidgetClass ActiveOnly { position 0.2917 0.2800 size 0.1785 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Active only" font "gui/fonts/MetronBook" }
+  TextListboxWidgetClass Items { position 0.2917 0.3300 size 0.4116 0.3730 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
+  ButtonWidgetClass Prev { position 0.2917 0.7120 size 0.0861 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Previous" font "gui/fonts/MetronBook" }
+  TextWidgetClass PageInfo { position 0.3841 0.7120 size 0.2216 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Page 1" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 15 "text halign" center "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  ButtonWidgetClass Next { position 0.6161 0.7120 size 0.0872 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Next" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass LoadItem { position 0.2917 0.7800 size 0.4116 0.0460 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPrimary text "Edit selected rule" font "gui/fonts/MetronBook" }
+  TextWidgetClass BulkCaption { position 0.2917 0.8380 size 0.2100 0.0230 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MATCHED ITEMS" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+  ButtonWidgetClass EnableAll { position 0.2917 0.8630 size 0.1995 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Enable matched" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass DisableAll { position 0.5027 0.8630 size 0.2006 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Disable matched" font "gui/fonts/MetronBook" }
+  TextWidgetClass RuleHeading { position 0.7370 0.1160 size 0.2314 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Item rule" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 19 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  TextWidgetClass ClassLabel { position 0.7370 0.1620 size 0.2314 0.0280 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "ITEM CLASSNAME" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color .88 .69 .42 1 ignorepointer 1 }
+  EditBoxWidgetClass ItemClass { position 0.7370 0.1990 size 0.2361 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass AddClass { position 0.7370 0.2460 size 0.1148 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Add class" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass AddHands { position 0.8602 0.2460 size 0.1129 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "From hands" font "gui/fonts/MetronBook" }
+  TextWidgetClass FlagsHeading { position 0.7370 0.3250 size 0.2222 0.0350 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Availability" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" left "text valign" center color .91 .90 .85 1 ignorepointer 1 }
+  CheckBoxWidgetClass ItemEnabled { position 0.7370 0.3770 size 0.1167 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Enabled" font "gui/fonts/MetronBook" }
+  CheckBoxWidgetClass ItemDynamic { position 0.8602 0.3770 size 0.1129 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Dynamic" font "gui/fonts/MetronBook" }
+  CheckBoxWidgetClass ItemBuy { position 0.7370 0.4270 size 0.1185 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Can buy" font "gui/fonts/MetronBook" }
+  CheckBoxWidgetClass ItemSell { position 0.8602 0.4270 size 0.1139 0.0400 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Can sell" font "gui/fonts/MetronBook" }
+  ButtonWidgetClass Advanced { position 0.7370 0.5110 size 0.2361 0.0410 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "Prices & stock" font "gui/fonts/MetronBook" }
+  FrameWidgetClass AdvancedFields { position 0.0000 0.0000 size 1.0000 1.0000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
+  {
+  TextWidgetClass BuyValueLabel { position 0.7370 0.5750 size 0.1129 0.0300 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Buy price (CR)" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass BuyValue { position 0.7370 0.6130 size 0.1129 0.0430 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  TextWidgetClass SellValueLabel { position 0.8602 0.5750 size 0.1129 0.0300 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Sell price (CR)" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass SellValue { position 0.8602 0.6130 size 0.1129 0.0430 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  TextWidgetClass InitialValueLabel { position 0.7370 0.6830 size 0.1129 0.0300 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Initial stock" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass InitialValue { position 0.7370 0.7210 size 0.1129 0.0430 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  TextWidgetClass MaxValueLabel { position 0.8602 0.6830 size 0.1129 0.0300 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Maximum stock" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color .70 .72 .65 1 ignorepointer 1 }
+  EditBoxWidgetClass MaxValue { position 0.8602 0.7210 size 0.1129 0.0430 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" }
+  }
  }
+  ButtonWidgetClass SaveItem { position 0.7370 0.8520 size 0.2361 0.0520 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPrimary text "Apply item rule" font "gui/fonts/MetronBook" }
+  }
  }
- }
- }
+  }
  }

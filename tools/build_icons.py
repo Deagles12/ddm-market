@@ -1,15 +1,15 @@
-"""Rebuild the 256x128 DDM HUD atlas from original, uniform 24-unit glyphs."""
+"""Rebuild the native DayZ mpix 1x/2x atlases from optically aligned HUD glyphs."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 ICONS = {
     "search": ["c 10 10 6", "l 15 15 21 21"],
     "filter": ["l 3 5 21 5 14 13 14 20 10 18 10 13 3 5"],
-    "sort": ["l 4 6 15 6", "l 4 11 12 11", "l 4 16 10 16", "l 18 7 18 20", "l 15 17 18 20 21 17"],
+    "sort": ["l 3 5 13 5", "l 3 11 10 11", "l 3 17 7 17", "l 17 4 17 20", "l 13 16 17 20 21 16"],
     "heart": ["l 12 20 4 12 3 8 5 5 8 5 12 8 16 5 19 5 21 8 20 12 12 20"],
     "cart": ["l 2 4 5 4 8 15 18 15 21 7 6 7", "c 9 20 1", "c 17 20 1"],
-    "settings": ["c 12 12 3", "l 10 3 14 3 15 6 18 7 21 9 20 12 21 15 18 17 15 18 14 21 10 21 9 18 6 17 3 15 4 12 3 9 6 7 9 6 10 3"],
-    "refresh": ["a 12 12 8 18 294", "l 19 4 20 9 15 8", "l 4 20 4 15 9 16"],
+    "settings": ["l 3 7 8 7", "c 11 7 3", "l 14 7 21 7", "l 3 17 13 17", "c 16 17 3", "l 19 17 21 17"],
+    "refresh": ["a 12 12 8 42 312", "l 18 3 19 8 14 8"],
     "plus": ["l 12 5 12 19", "l 5 12 19 12"],
     "trash": ["l 4 6 20 6", "l 8 6 8 3 16 3 16 6", "l 6 6 7 21 17 21 18 6", "l 10 10 10 17", "l 14 10 14 17"],
     "ammo": ["l 4 20 4 9 7 4 10 9 10 20 4 20", "l 4 16 10 16", "l 14 20 14 9 17 4 20 9 20 20 14 20", "l 14 16 20 16"],
@@ -34,8 +34,8 @@ ICONS = {
     "check": ["l 4 12 9 17 20 6"],
 }
 SIZE = 32
-SCALE = 4
-COLORS = {"heart": (232,181,122,255), "ammo": (232,181,122,255)}
+SCALE = 8
+INK = (241, 239, 227)  # Same RGB beneath transparent pixels prevents a black bilinear fringe.
 SURFACES = {
     "normal": ((64, 67, 55), (41, 44, 36)),
     "hover": ((132, 124, 97), (60, 61, 48)),
@@ -46,12 +46,12 @@ SURFACES = {
 }
 
 
-def atlas(path):
-    texture = Image.new("RGBA", (256,128))
+def rasterize(multiplier):
+    texture = Image.new("RGBA", (256 * multiplier, 128 * multiplier), (*INK, 0))
     for index, (name, commands) in enumerate(ICONS.items()):
-        cell = Image.new("RGBA", (SIZE*SCALE, SIZE*SCALE))
+        cell = Image.new("L", (SIZE*SCALE, SIZE*SCALE))
         draw = ImageDraw.Draw(cell)
-        shade = COLORS.get(name,(242,242,242,255))
+        shade = 255
         for command in commands:
             symbol, *values = command.split()
             values = [int(v) for v in values]
@@ -69,18 +69,35 @@ def atlas(path):
                     draw.arc(box,*angles,fill=shade,width=2*SCALE)
                 else:
                     draw.ellipse(box,outline=shade,width=2*SCALE)
-        texture.paste(cell.resize((SIZE,SIZE),Image.Resampling.LANCZOS), (index%8*SIZE,index//8*SIZE))
+        step = SIZE * multiplier
+        ink = Image.new("RGBA", (step, step), (*INK, 255))
+        ink.putalpha(cell.resize((step, step), Image.Resampling.LANCZOS))
+        texture.paste(ink, (index % 8 * step, index // 8 * step))
     swatch = ImageDraw.Draw(texture)
-    swatch.rectangle((228,100,235,107), fill=(81,75,57,255))
-    swatch.rectangle((244,100,251,107), fill=(108,103,83,255))
+    def tile(x, y, w, h, rgb):
+        d = multiplier
+        swatch.rectangle((x*d, y*d, (x+w)*d-1, (y+h)*d-1), fill=(*rgb, 255))
+    tile(228, 100, 8, 8, (81, 75, 57))
+    tile(244, 100, 8, 8, (108, 103, 83))
     tiles = {}
     for index, (state, colors) in enumerate(SURFACES.items()):
         for row, (prefix, rgb) in enumerate(zip(("edge", "fill"), colors)):
             x, y = 164 + index * 16, 112 + row * 8
-            swatch.rectangle((x, y, x + 3, y + 3), fill=(*rgb, 255))
+            tile(x, y, 4, 4, rgb)
             tiles[f"{prefix}_{state}"] = (x + 1, y + 1)
-    texture.save(path/"ddm_icons.edds",format="DDS",pixel_format="DXT5")
-    lines = ['ImageSetClass {',' Name "ddm_icons"',' RefSize 256 128',' Textures {','  ImageSetTextureClass {','   mpix 1','   path "DDM_Market/gui/ddm_icons.edds"','  }',' }',' Images {']
+    return texture, tiles
+
+
+def atlas(path):
+    # Vanilla DayZ xbox_buttons.imageset uses this same 1x / 2x density scheme.
+    lines = ['ImageSetClass {',' Name "ddm_icons"',' RefSize 256 128',' Textures {']
+    for multiplier, suffix in ((1, ""), (2, "@2x")):
+        texture, tiles = rasterize(multiplier)
+        filename = f"ddm_icons{suffix}.edds"
+        texture.save(path/filename, format="DDS", pixel_format="DXT5")
+        lines.extend(['  ImageSetTextureClass {', f'   mpix {multiplier}',
+                      f'   path "DDM_Market/gui/{filename}"', '  }'])
+    lines.extend([' }',' Images {'])
     for i,name in enumerate(ICONS):
         lines += [f'  ImageSetDefClass {name} {{',f'   Name "{name}"',f'   Pos {i%8*SIZE} {i//8*SIZE}',f'   Size {SIZE} {SIZE}','   Flags 0','  }']
     for name,x in (("selection",228),("scroll",244)):
