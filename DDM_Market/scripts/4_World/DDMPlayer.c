@@ -40,6 +40,8 @@ modded class PlayerBase {
 	string DDMFilter;
 	string DDMCategory;
 	ref array<string> DDMQuotedClasses = new array<string>();
+	ref map<string, int> DDMSaleCounts = new map<string, int>();
+	ref map<string, int> DDMSaleTotals = new map<string, int>();
 	ref DDMSnapshot DDMClientSnapshot;
 	int DDMClientRevision;
 	
@@ -156,6 +158,8 @@ modded class PlayerBase {
      if (!ctx.Read(row.CanBuy) || !ctx.Read(row.CanSell) || !ctx.Read(row.TradeCapacity)) return;
      if (row.TradeCapacity < 1 || row.TradeCapacity > row.Capacity) return;
      if (!ctx.Read(row.BuyFloor) || !ctx.Read(row.BuyCeiling) || !ctx.Read(row.StableBuy) || !ctx.Read(row.RequestedByOrder)) return;
+     if (!ctx.Read(row.SellAllCount) || !ctx.Read(row.SellAllTotal)) return;
+     if (row.SellAllCount < 0 || row.SellAllCount > DDMProtocol.MAX_SELL_ALL || row.SellAllCount > row.Sellable || row.SellAllTotal < 0 || row.SellAllTotal > DDMProtocol.MAX_MONEY) return;
      if (row.BuyFloor < 2 || row.BuyCeiling < row.BuyFloor || row.BuyCeiling > DDMProtocol.MAX_PRICE) return;
      for (int h = 0; h < historyCount; h++) {
       int historicalPrice;
@@ -192,6 +196,8 @@ modded class PlayerBase {
     for (int i2 = 0; i2 < changedCount; i2++) {
      DDMDynamicRowDelta rowDelta = new DDMDynamicRowDelta();
      if (!ctx.Read(rowDelta.ClassName) || !ctx.Read(rowDelta.Buy) || !ctx.Read(rowDelta.Sell) || !ctx.Read(rowDelta.Stock) || !ctx.Read(rowDelta.Demand) || !ctx.Read(rowDelta.Trend) || !ctx.Read(rowDelta.Owned) || !ctx.Read(rowDelta.Sellable) || !ctx.Read(rowDelta.CanBuy) || !ctx.Read(rowDelta.CanSell) || !ctx.Read(rowDelta.TradeCapacity) || !ctx.Read(rowDelta.RequestedByOrder)) return;
+     if (!ctx.Read(rowDelta.SellAllCount) || !ctx.Read(rowDelta.SellAllTotal)) return;
+     if (rowDelta.SellAllCount < 0 || rowDelta.SellAllCount > DDMProtocol.MAX_SELL_ALL || rowDelta.SellAllCount > rowDelta.Sellable || rowDelta.SellAllTotal < 0 || rowDelta.SellAllTotal > DDMProtocol.MAX_MONEY) return;
      delta.ChangedRows.Insert(rowDelta);
     }
     
@@ -267,6 +273,8 @@ modded class PlayerBase {
         existing.Trend = rowDelta2.Trend;
         existing.Owned = rowDelta2.Owned;
         existing.Sellable = rowDelta2.Sellable;
+        existing.SellAllCount = rowDelta2.SellAllCount;
+        existing.SellAllTotal = rowDelta2.SellAllTotal;
         existing.CanBuy = rowDelta2.CanBuy;
         existing.CanSell = rowDelta2.CanSell;
         existing.TradeCapacity = rowDelta2.TradeCapacity;

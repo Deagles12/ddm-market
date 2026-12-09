@@ -13,6 +13,20 @@ RECT = r"position ([\d.]+) ([\d.]+) size ([\d.]+) ([\d.]+)"
 
 
 class CatalogDensity(unittest.TestCase):
+    def test_layout_palette_and_feed_hierarchy(self):
+        # All explicit widget tints use design tokens, including the subdued rules.
+        allowed = {"141618", "1C1F22", "25292D", "34393E", "3D4349",
+                   "E8EAED", "939BA4", "D5A15D", "3478C9"}
+        for channels in re.findall(r"color ([.\d]+) ([.\d]+) ([.\d]+) 1\b", LAYOUT):
+            rgb = "".join(f"{round(float(channel) * 255):02X}" for channel in channels)
+            self.assertIn(rgb, allowed)
+        self.assert_separate("BulletinTitle", "BulletinSubtitle", "BulletinStat", "BulletinStatLabel")
+        self.assert_separate("BulletinTitle", "BulletinRule", "BulletinSection")
+        self.assert_separate(*("Contract" + column + "0" for column in
+                               ("Name", "Progress", "People", "Time", "Bonus")))
+        self.assertNotRegex(LAYOUT, r"ImageWidgetClass (North|South|East) \{")
+        self.assertRegex(LAYOUT, r"ButtonWidgetClass SellAll [^\n]*style DDMSellAll")
+
     def test_page_size_matches_cards_and_bindings(self):
         page_size = int(re.search(r"\bMAX_ROWS\s*=\s*(\d+);", PROTOCOL)[1])
         self.assertEqual(page_size, 15)

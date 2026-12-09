@@ -50,6 +50,11 @@ class DDMMenu extends UIScriptedMenu {
 	protected TextWidget m_CatalogCount;
 	protected TextWidget m_InventoryValue;
 	protected ButtonWidget m_SellBulk;
+	protected ButtonWidget m_SellAll;
+	protected TextWidget m_SellAllLabel;
+	protected TextWidget m_SellAllEstimate;
+	protected TextWidget m_SellAllHint;
+	protected TextWidget m_DetailOwned;
 	protected ButtonWidget m_Sort;
 	protected Widget m_SortMenu;
 	protected Widget m_FilterMenu;
@@ -142,6 +147,11 @@ class DDMMenu extends UIScriptedMenu {
 		m_SearchHint = layoutRoot.FindAnyWidget("SearchHint");
 		m_InventoryValue = TextWidget.Cast(layoutRoot.FindAnyWidget("InventoryValue"));
 		m_SellBulk = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellBulk"));
+		m_SellAll = ButtonWidget.Cast(layoutRoot.FindAnyWidget("SellAll"));
+		m_SellAllLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("SellAllLabel"));
+		m_SellAllEstimate = TextWidget.Cast(layoutRoot.FindAnyWidget("SellAllEstimate"));
+		m_SellAllHint = TextWidget.Cast(layoutRoot.FindAnyWidget("SellAllHint"));
+		m_DetailOwned = TextWidget.Cast(layoutRoot.FindAnyWidget("DetailOwned"));
 		m_Sort = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Sort"));
 		m_SortMenu = layoutRoot.FindAnyWidget("SortMenu");
 		m_FilterMenu = layoutRoot.FindAnyWidget("FilterMenu");
@@ -208,7 +218,8 @@ class DDMMenu extends UIScriptedMenu {
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Next"), "Next page");
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Close"), "Close market");
 		m_Icons.Tip(m_Buy, "Buy one item");
-		m_Icons.Tip(m_Sell, "Sell one matching item from hands. For multiple items use Inventory.");
+		m_Icons.Tip(m_Sell, "Sell one matching item from hands.");
+		m_Icons.Tip(m_SellAll, "Sell eligible cargo items of the selected type without moving them to your hands.");
 		m_Tabs.Insert(layoutRoot.FindAnyWidget("OverviewTab"));
 		m_Tabs.Insert(layoutRoot.FindAnyWidget("MarketTab"));
 		m_Tabs.Insert(layoutRoot.FindAnyWidget("InventoryView"));
@@ -350,7 +361,7 @@ class DDMMenu extends UIScriptedMenu {
 		// Native inventory framing is retained; bring compact items closer in the inspector.
 		float previewDepth = 0.72;
 		if (GetGame().IsKindOf(className, "Weapon_Base")) previewDepth = 0.90;
-		else if (m_ConfigSlots > 0 && m_ConfigSlots <= 4) previewDepth = 0.30;
+		else if (m_ConfigSlots > 0 && m_ConfigSlots <= 4) previewDepth = 0.20;
 		m_Preview.SetModelPosition(Vector(0, 0, previewDepth));
 		m_Preview.Show(true);
 		m_PreviewClass = className;
@@ -404,6 +415,8 @@ class DDMMenu extends UIScriptedMenu {
 		m_LastRequest = now; m_Waiting = true;
 		m_Status.SetText("Waiting for server...");
 		m_Buy.Enable(false); m_Sell.Enable(false);
+		if (m_SellAll) m_SellAll.Enable(false);
+		if (op == DDMProtocol.SELL_ALL && m_SellAllHint) m_SellAllHint.SetText("Checking and selling eligible items...");
 		m_SentFilter = m_Filter;
 		MarkCartDirty();
 		m_DirtyPageLabel = true;
@@ -761,8 +774,8 @@ class DDMMenu extends UIScriptedMenu {
 		if (!option) return;
 		TextWidget label = TextWidget.Cast(option.FindAnyWidget(option.GetName() + "Label"));
 		if (!label) return;
-		int tint = 0xFFEFEDDD;
-		if (selected) tint = 0xFFFFC479;
+		int tint = DDMTheme.PRIMARY_TEXT;
+		if (selected) tint = DDMTheme.PRICE_ACCENT;
 		label.SetColor(tint);
 	}
 	protected bool CloseMarketMenus() {
@@ -869,13 +882,22 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		string empty = "";
 		if (!m_Snapshot) empty = "Waiting for trader data";
-		else if (count == 0 && contracts) empty = "No active contracts at this trader.";
-		else if (count == 0) empty = "No market notices yet.";
+		else if (count == 0 && contracts) empty = "No active contracts";
+		else if (count == 0) empty = "No market notices yet";
 		FeedText("FeedEmpty", empty);
-		string foot = "Market notices reflect recent trading at this exchange.";
-		if (contracts) foot = "Sell requested items to contribute. Bonuses are paid when a contract is fulfilled.";
-		FeedText("FeedFootnote", foot);
 		Widget bulletin = layoutRoot.FindAnyWidget("BulletinPanel");
+		bool showEmpty = count == 0;
+		bulletin.FindAnyWidget("FeedEmptySurface").Show(showEmpty);
+		bulletin.FindAnyWidget("FeedEmptyOrders").Show(showEmpty && contracts);
+		bulletin.FindAnyWidget("FeedEmptyNotices").Show(showEmpty && !contracts);
+		string foot = "Price changes and trader news appear here.";
+		if (contracts) foot = "Sell requested items to earn a contract bonus.";
+		if (!m_Snapshot) foot = "Waiting for the exchange to send its first update.";
+		Widget footWidget = bulletin.FindAnyWidget("FeedFootnote");
+		if (showEmpty) footWidget.SetPos(0.333, 0.207);
+		else if (contracts) footWidget.SetPos(0.280, 0.162 + 0.123 * Math.Min(count, 5));
+		else footWidget.SetPos(0.280, 0.166 + 0.055 * Math.Min(count, 13));
+		FeedText("FeedFootnote", foot);
 		bool headers = contracts && count > 0;
 		bulletin.FindAnyWidget("FeedHeadName").Show(headers);
 		bulletin.FindAnyWidget("FeedHeadProgress").Show(headers);
@@ -884,6 +906,7 @@ class DDMMenu extends UIScriptedMenu {
 		bulletin.FindAnyWidget("FeedHeadBonus").Show(headers);
 		for (int i = 0; i < 5; i++) {
 			string idx = i.ToString();
+			bulletin.FindAnyWidget("ContractSurface" + idx).Show(contracts && i < count);
 			string name = ""; string progress = ""; string people = ""; string timeLeft = ""; string bonus = ""; string personal = "";
 			if (contracts && i < count) {
 				DDMOrderView order = m_Snapshot.Orders[i];
@@ -905,6 +928,7 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		for (int j = 0; j < 13; j++) {
 			string ni = j.ToString();
+			bulletin.FindAnyWidget("NoticeSurface" + ni).Show(!contracts && j < count);
 			string kind = ""; string title = ""; string detail = ""; string notice = "";
 			if (!contracts && j < count) {
 				string line = m_Snapshot.Bulletin[j];
@@ -967,9 +991,9 @@ class DDMMenu extends UIScriptedMenu {
 			titleWidget.SetText(product.Label);
 			TextWidget priceWidget = TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString()));
 			priceWidget.SetText(price);
-			if (price == "Unavailable") priceWidget.SetColor(0xFFCC927E);
-			else if ((m_Tab == 2 || !product.CanBuy) && product.CanSell) priceWidget.SetColor(0xFFBCC49A);
-			else priceWidget.SetColor(0xFFDFC18D);
+			if (price == "Unavailable") priceWidget.SetColor(DDMTheme.SECONDARY_TEXT);
+			else if ((m_Tab == 2 || !product.CanBuy) && product.CanSell) priceWidget.SetColor(DDMTheme.PRIMARY_TEXT);
+			else priceWidget.SetColor(DDMTheme.PRICE_ACCENT);
 			QueueCardPreview(k, product.ClassName);
 			m_Icons.Tip(card, product.Label);
 		}
@@ -1016,9 +1040,41 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_Tab == 4) pageText = "Catalog page " + pageText;
 		m_PageLabel.SetText(pageText);
 	}
+	protected bool CanSellSelectedBatch(DDMRow row) {
+		if (m_Tab != 1 && m_Tab != 2 && m_Tab != 4) return false;
+		if (!row || !HasConfirmedQuote() || !m_Snapshot.SmartInventory || !m_Snapshot.AllowSell) return false;
+		return row.CanSell && row.SellAllCount > 0 && row.SellAllTotal > 0;
+	}
+	protected void RenderSellAll(DDMRow row) {
+		if (!m_SellAll || !m_SellAllLabel || !m_SellAllEstimate || !m_SellAllHint || !m_DetailOwned) return;
+		m_DetailOwned.SetText("");
+		m_SellAllLabel.SetText("Sell all");
+		m_SellAllEstimate.SetText("");
+		m_SellAll.Enable(CanSellSelectedBatch(row));
+		if (!row) { m_SellAllHint.SetText("Select an item to check your inventory."); return; }
+		m_DetailOwned.SetText("In inventory: " + row.Owned.ToString());
+		if (m_Waiting || !HasConfirmedQuote()) { m_SellAllHint.SetText("Waiting for an updated trader quote."); return; }
+		if (!m_Snapshot.SmartInventory || !m_Snapshot.AllowSell || !row.CanSell) { m_SellAllHint.SetText("Bulk sale is unavailable here."); return; }
+		if (row.Sellable < 1) { m_SellAllHint.SetText("No eligible copies in cargo."); return; }
+		if (row.SellAllCount < 1) {
+			if (row.Stock >= row.TradeCapacity) m_SellAllHint.SetText("Trader stock is full.");
+			else m_SellAllHint.SetText("No units fit current trade limits.");
+			return;
+		}
+		m_SellAllLabel.SetText("Sell all  x" + row.SellAllCount.ToString());
+		m_SellAllEstimate.SetText("Est. " + row.SellAllTotal.ToString() + " CR");
+		if (row.SellAllCount < row.Sellable) {
+			if (row.TradeCapacity - row.Stock < row.Sellable)
+				m_SellAllHint.SetText(string.Format("Stock can take %1 of %2 eligible.", row.SellAllCount, row.Sellable));
+			else
+				m_SellAllHint.SetText(string.Format("This sale can include %1 of %2 eligible.", row.SellAllCount, row.Sellable));
+		} else if (row.Owned > row.Sellable) m_SellAllHint.SetText("Protected or non-cargo items are excluded.");
+		else m_SellAllHint.SetText("Sold from cargo at current trader prices.");
+	}
 	protected void ApplyDetail() {
 		if (!m_Detail || !m_Buy || !m_Sell) return;
 		DDMRow r = Selected();
+		RenderSellAll(r);
 		if (m_DetailCategory) {
 			string categoryCaption = "";
 			if (r) categoryCaption = r.Category;
@@ -1040,10 +1096,10 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_DetailSpecs) {
 			if (attachmentShelf) {
 				m_DetailSpecs.SetPos(0.039, 0.478);
-				m_DetailSpecs.SetSize(0.919, 0.237);
+				m_DetailSpecs.SetSize(0.919, 0.193);
 			} else {
 				m_DetailSpecs.SetPos(0.039, 0.407);
-				m_DetailSpecs.SetSize(0.919, 0.311);
+				m_DetailSpecs.SetSize(0.919, 0.264);
 			}
 		}
 		m_Icons.Tip(m_Detail, r.Label + " / " + r.Category);
@@ -1109,7 +1165,7 @@ class DDMMenu extends UIScriptedMenu {
 				m_BuyLabel.SetText("Buy " + PurchaseQty(r).ToString() + "  |  " + PurchaseTotal(r).ToString() + " CR");
 			}
 		}
-		if (m_SellLabel) m_SellLabel.SetText("Sell held  |  " + r.Sell.ToString() + " CR");
+		if (m_SellLabel) m_SellLabel.SetText("Sell 1  |  " + r.Sell.ToString() + " CR");
 		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
 		ItemBase held = null;
 		if (player) held = ItemBase.Cast(player.GetItemInHands());
@@ -1362,6 +1418,10 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		DDMRow r = Selected();
 		if (name == "CartCheckout" && HasConfirmedQuote() && m_Snapshot.AllowBuy && m_Cart.Count() > 0 && CartOnCurrentQuote() && CartTotal() <= m_Snapshot.Balance) { Send(DDMProtocol.CART, ""); return true; }
+		if (name == "SellAll") {
+			if (CanSellSelectedBatch(r)) Send(DDMProtocol.SELL_ALL, r.ClassName);
+			return true;
+		}
 		if (r && HasConfirmedQuote()) {
 			int purchaseQty = PurchaseQty(r);
 			if (name == "CartStage" && m_Snapshot.AllowBuy && r.CanBuy && !HasBundleParts(r) && m_Cart.Count() + purchaseQty <= DDMProtocol.MAX_CART && CartCount(r.ClassName) + purchaseQty <= r.Stock) {

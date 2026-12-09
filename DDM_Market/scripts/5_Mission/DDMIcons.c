@@ -1,3 +1,10 @@
+// Text tints used for runtime content, aligned with the native graphite atlas.
+class DDMTheme {
+	static const int PRIMARY_TEXT = 0xFFE8EAED;
+	static const int SECONDARY_TEXT = 0xFF939BA4;
+	static const int PRICE_ACCENT = 0xFFD5A15D;
+};
+
 class DDMMetricCell {
 	Widget Root;
 	ImageWidget Glyph;
@@ -73,12 +80,8 @@ class DDMIconRack {
 		return "Value";
 	}
 	static int GlyphColor(string icon) {
-		if (icon == "coins" || icon == "buy" || icon == "sell") return 0xFFDFC18D;
-		if (icon == "up" || icon == "yield") return 0xFF5FD97F;
-		if (icon == "down") return 0xFFE86F5E;
-		if (icon == "demand") return 0xFFF2B544;
-		if (icon == "shield") return 0xFF5FD97F;
-		return 0xFFAEB6C2;
+		if (icon == "coins" || icon == "buy" || icon == "demand") return DDMTheme.PRICE_ACCENT;
+		return DDMTheme.SECONDARY_TEXT;
 	}
 
 	void End() {

@@ -56,17 +56,17 @@ class DDMCatalogGrid {
 	static void PaintStock(TextWidget stock, DDMRow product, bool inventory) {
 		if (!stock || !product) return;
 		string description;
-		int color = 0xFFB5B8A8;
+		int color = DDMTheme.SECONDARY_TEXT;
 		if (inventory) {
 			description = product.Owned.ToString() + " owned";
-			if (product.Sellable < 1) color = 0xFFCFAD94;
+			if (product.Sellable < 1) color = DDMTheme.SECONDARY_TEXT;
 		} else if (product.Stock <= 0) {
 			description = "Sold out";
-			color = 0xFFD59D85;
+			color = DDMTheme.PRIMARY_TEXT;
 		} else if (!product.CanBuy) {
 			description = "No offer";
 			if (product.CanSell) description = "Sell only";
-			color = 0xFFCFAD94;
+			color = DDMTheme.SECONDARY_TEXT;
 		} else {
 			description = "Stock " + product.Stock.ToString();
 		}

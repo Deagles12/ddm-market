@@ -139,12 +139,12 @@ class DDMEditorMenu extends UIScriptedMenu {
 		m_Advanced = open;
 		Widget panel = layoutRoot.FindAnyWidget("AdvancedFields");
 		if (panel) panel.Show(open);
-		ButtonWidget more = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Advanced"));
+		TextWidget more = TextWidget.Cast(layoutRoot.FindAnyWidget("AdvancedCaption"));
 		if (more && open) more.SetText("Hide prices & stock");
 		else if (more) more.SetText("Show prices & stock");
 	}
 	protected void ModelLabel() {
-		ButtonWidget modelButton = ButtonWidget.Cast(layoutRoot.FindAnyWidget("Model"));
+		TextWidget modelButton = TextWidget.Cast(layoutRoot.FindAnyWidget("ModelCaption"));
 		if (!modelButton) return;
 		string caption = "Model: male";
 		if (m_Model == "DDM_TraderFemale") caption = "Model: female";
@@ -282,7 +282,11 @@ class DDMEditorMenu extends UIScriptedMenu {
 
 	protected void AllowControl(string key, bool allowed) {
 		Widget control = layoutRoot.FindAnyWidget(key);
-		if (control) control.Enable(allowed);
+		if (!control) return;
+		control.Enable(allowed);
+		TextWidget caption = TextWidget.Cast(control.FindAnyWidget(key + "Caption"));
+		if (caption && allowed) caption.SetColor(0xFFE8EAED);
+		else if (caption) caption.SetColor(0xFF939BA4);
 	}
 	protected void SetAppearance(DDMEditorTraderRow row) {
 		WriteText("TraderName", row.Name);

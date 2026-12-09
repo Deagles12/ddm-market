@@ -1,0 +1,3 @@
+svg/*.svg -text
+LICENSE.txt -text
+png/**/*.png binary

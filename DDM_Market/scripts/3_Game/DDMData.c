@@ -8,6 +8,8 @@ class DDMProtocol {
 	static const int CART = 3;
 	static const int SELL_BULK = 4;
 	static const int BUY_BUNDLE = 5;
+	static const int SELL_ALL = 6;
+	static const int MAX_SELL_ALL = 100;
 	static const int MAX_CART = 8;
 	static const int MAX_ROWS = 15;
 	static const int MAX_CATEGORIES = 64;
@@ -275,6 +277,8 @@ class DDMRow {
 	int TradeCapacity;
 	int Owned;
 	int Sellable;
+	int SellAllCount;
+	int SellAllTotal;
 	bool RequestedByOrder;
 	ref array<int> History = new array<int>();
 };
@@ -336,6 +340,8 @@ class DDMDynamicRowDelta {
 	int Trend;
 	int Owned;
 	int Sellable;
+	int SellAllCount;
+	int SellAllTotal;
 	bool CanBuy;
 	bool CanSell;
 	int TradeCapacity;

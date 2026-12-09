@@ -339,8 +339,8 @@ class DDMServer {
     if (zone == -2) { Reply(player, null, "Move closer to the configured market zone."); return; }
     if (m_State.Revision >= MAX_REVISION) { Reply(player, null, "Revision limit; contact admin."); return; }
     if (HasAnyPendingTrade()) { Reply(player, null, "Transaction pending. Refresh shortly."); return; }
-    if (op != DDMProtocol.REFRESH && op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE) return;
-    if (op == DDMProtocol.SELL_BULK && !m_Config.SmartInventory) { Reply(player, null, "Smart Inventory is disabled."); return; }
+    if (op != DDMProtocol.REFRESH && op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE && op != DDMProtocol.SELL_ALL) return;
+    if ((op == DDMProtocol.SELL_BULK || op == DDMProtocol.SELL_ALL) && !m_Config.SmartInventory) { Reply(player, null, "Smart Inventory is disabled."); return; }
     DDMAccount a = Account(sender.GetId());
     if (!a) { Reply(player, null, "Storage error."); return; }
     if (op == DDMProtocol.REFRESH) {
@@ -353,13 +353,19 @@ class DDMServer {
       Reply(player, a, "");
       return;
     }
-    if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE) return;
+    if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE && op != DDMProtocol.SELL_ALL) return;
     string requestId = string.Format("%1:%2:%3", token, sender.GetId(), op);
     if (IsIdempotent(requestId)) { Reply(player, a, "Duplicate request."); return; }
     if (token <= 0 || token != player.DDMQuoteToken || player.DDMQuoteZone != zone || player.DDMQuoteZoneRevision != EditorZoneRevision(zone) || player.DDMQuoteRevision != m_State.Revision || now - player.DDMQuoteTime > 30000) {
       Reply(player, a, "Quote expired or stock changed. Review new prices."); return;
     }
     if (op == DDMProtocol.CART) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyCart(player, a, zone, cart, cls.ToInt()); return; }
+    if (op == DDMProtocol.SELL_ALL) {
+      player.DDMQuoteToken = 0;
+      MarkIdempotent(requestId);
+      SellAllCargo(player, a, zone, cls);
+      return;
+    }
     if (op == DDMProtocol.SELL_BULK) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); SellBulk(player, a, zone, cart); return; }
     if (op == DDMProtocol.BUY_BUNDLE) { player.DDMQuoteToken = 0; MarkIdempotent(requestId); BuyBundle(player, a, zone, cls, bundleAttachments, payload.BundleCeiling); return; }
     if (player.DDMQuotedClasses.Find(cls) == -1) { Reply(player, a, "Product not in current quote."); return; }
@@ -406,6 +412,7 @@ class DDMServer {
 		m_ReplyOrdering.Clear();
 		m_ReplyCategories.Clear();
 		player.DDMQuotedClasses.Clear();
+		player.DDMSaleCounts.Clear(); player.DDMSaleTotals.Clear();
 		if (player.DDMQuoteToken > 0) {
 			balance = a.Balance;
 			foreach (DDMProduct product: m_Config.Products) {
@@ -470,6 +477,15 @@ class DDMServer {
 			rpc.Write(p.BuyFloor()); rpc.Write(p.BuyCeiling()); rpc.Write(stableBuy);
 			bool requestedByOrder = showOrders && ActiveOrder(p.ClassName) != null;
 			rpc.Write(requestedByOrder);
+			int allCount = 0; int allTotal = 0;
+			if (itemSell && sellable > 0) {
+				QuoteAllCargo(zone, p, sellable, balance, allCount, allTotal);
+				if (allCount > 0) {
+					player.DDMSaleCounts.Set(p.ClassName, allCount);
+					player.DDMSaleTotals.Set(p.ClassName, allTotal);
+				}
+			}
+			rpc.Write(allCount); rpc.Write(allTotal);
 			for (int h = 0; h < historyCount; h++) rpc.Write(p.PriceHistory[h].Price);
 		}
 		rpc.Write(m_ReplyCategories.Count());
@@ -663,7 +679,7 @@ class DDMServer {
   protected void SellBulk(PlayerBase player, DDMAccount account, int zone, array<string> classes) {
     if (!m_Config.SmartInventory || !classes || classes.Count() < 1 || classes.Count() > DDMProtocol.MAX_CART || zone >= 0 && !m_Config.Zones[zone].AllowSell) { Reply(player, account, "Bulk sale unavailable."); return; }
     ref array<ItemBase> selected = new array<ItemBase>(); ref array<int> prices = new array<int>(); int total = 0;
-    ref array<EntityAI> entries = new array<EntityAI>(); player.GetInventory().EnumerateInventory(InventoryTraversalType.LEVELORDER, entries);
+    ref array<EntityAI> entries = new array<EntityAI>(); CollectTradeInventory(player, entries);
     ref map<string, int> planned = new map<string, int>();
     foreach (string cls: classes) {
       DDMProduct product = FindProduct(cls); if (!product || !AllowsProduct(zone, product) || !EditorAllows(zone, cls, DDMProtocol.SELL) || IsProtected(cls)) { Reply(player, account, "Protected or unavailable item selected."); return; }
@@ -677,6 +693,55 @@ class DDMServer {
     }
     if (total <= 0) { Reply(player, account, "Nothing to sell."); return; }
     if (account.Balance > DDMProtocol.MAX_MONEY - total) { Reply(player, account, "Wallet limit; reduce selected items."); return; }
+    StartBulkSale(player, account, zone, selected, classes, prices);
+  }
+
+  protected void QuoteAllCargo(int zone, DDMProduct product, int eligible, int balance, out int count, out int total) {
+    count = 0; total = 0;
+    int stock = GetZoneStock(zone, product);
+    int room = EditorCapacity(zone, product) - stock;
+    int limit = Math.Min(eligible, Math.Min(room, DDMProtocol.MAX_SELL_ALL));
+    while (count < limit) {
+      int price = EditorSellPrice(zone, product, stock + count + 1);
+      if (price < 1 || price > DDMProtocol.MAX_MONEY - balance - total) break;
+      total += price;
+      count++;
+    }
+  }
+
+  protected void SellAllCargo(PlayerBase player, DDMAccount account, int zone, string cls) {
+    if (!player.IsAlive() || player.IsUnconscious() || !m_Config.SmartInventory || (zone >= 0 && !m_Config.Zones[zone].AllowSell)) { Reply(player, account, "Bulk sale unavailable."); return; }
+    DDMProduct product = FindProduct(cls);
+    if (!product || IsProtected(cls) || player.DDMQuotedClasses.Find(cls) == -1 || !AllowsProduct(zone, product) || !EditorAllows(zone, cls, DDMProtocol.SELL)) { Reply(player, account, "Item is protected or unavailable at this trader."); return; }
+    int stock = GetZoneStock(zone, product);
+    int room = EditorCapacity(zone, product) - stock;
+    int limit = Math.Min(room, DDMProtocol.MAX_SELL_ALL);
+    if (limit < 1) { Reply(player, account, "Trader stock is full."); return; }
+    ref array<EntityAI> entries = new array<EntityAI>();
+    CollectTradeInventory(player, entries);
+    ref array<ItemBase> selected = new array<ItemBase>();
+    ref array<string> classes = new array<string>();
+    ref array<int> prices = new array<int>();
+    int left = DDMProtocol.MAX_MONEY - account.Balance;
+    foreach (EntityAI entry: entries) {
+      if (selected.Count() >= limit) break;
+      ItemBase item = ItemBase.Cast(entry);
+      if (!item || item.GetType() != cls || !CanSellFromCargo(player, item)) continue;
+      int unitPrice = EditorSellPrice(zone, product, stock + selected.Count() + 1);
+      if (unitPrice < 1 || unitPrice > left) break;
+      left -= unitPrice;
+      selected.Insert(item);
+      classes.Insert(cls);
+      prices.Insert(unitPrice);
+    }
+    if (selected.Count() < 1) { Reply(player, account, "No eligible cargo fits the trader and wallet limits."); return; }
+    int actualTotal = DDMProtocol.MAX_MONEY - account.Balance - left;
+    if (player.DDMSaleCounts.Get(cls) != selected.Count() || player.DDMSaleTotals.Get(cls) != actualTotal) { Reply(player, account, "Sale amount changed; review the new quote."); return; }
+    StartBulkSale(player, account, zone, selected, classes, prices);
+  }
+
+  protected void StartBulkSale(PlayerBase player, DDMAccount account, int zone, array<ItemBase> selected, array<string> classes, array<int> prices) {
+    if (!selected || !classes || !prices || selected.Count() < 1 || selected.Count() > DDMProtocol.MAX_SELL_ALL || selected.Count() != classes.Count() || selected.Count() != prices.Count()) { Reply(player, account, "Invalid sale plan."); return; }
     string entryText = "BULK SELL | " + account.Id + " | " + selected.Count().ToString(); if (!BeginEntry(entryText, account.Id)) { Reply(player, null, "Storage error."); return; }
     m_BulkItems = selected;
     m_BulkClasses = classes;
@@ -744,6 +809,30 @@ class DDMServer {
     return product.BuyPrice();
   }
 
+  // Explicitly visit real cargo slots. The native player walk can omit
+  // contents that are present in an equipped container's cargo.
+  protected void CollectTradeInventory(PlayerBase player, array<EntityAI> entries) {
+    map<EntityAI, bool> visited = new map<EntityAI, bool>();
+    visited.Insert(player, true);
+    entries.Insert(player);
+    EntityAI held = player.GetItemInHands();
+    if (held && !visited.Contains(held)) { visited.Insert(held, true); entries.Insert(held); }
+    for (int cursor = 0; cursor < entries.Count(); cursor++) {
+      GameInventory inventory = entries[cursor].GetInventory();
+      if (!inventory) continue;
+      for (int slot = 0; slot < inventory.AttachmentCount(); slot++) {
+        EntityAI attachment = inventory.GetAttachmentFromIndex(slot);
+        if (attachment && !visited.Contains(attachment)) { visited.Insert(attachment, true); entries.Insert(attachment); }
+      }
+      CargoBase cargo = inventory.GetCargo();
+      if (!cargo) continue;
+      for (int index = 0; index < cargo.GetItemCount(); index++) {
+        EntityAI child = cargo.GetItem(index);
+        if (child && !visited.Contains(child)) { visited.Insert(child, true); entries.Insert(child); }
+      }
+    }
+  }
+
   protected bool CanSellFromCargo(PlayerBase player, ItemBase item) {
     if (!item || item == player.GetItemInHands() || item.GetHierarchyRootPlayer() != player || !IsCargo(item)) return false;
     if (item.GetHealthLevel() != GameConstants.STATE_PRISTINE || item.GetInventory().AttachmentCount() > 0) return false;
@@ -754,7 +843,7 @@ class DDMServer {
   protected void BuildInventory(PlayerBase player, array<ref DDMInventoryRow> rows, map<string, ref DDMInventoryRow> byClass, out int totalValue) {
     totalValue = 0;
     array<EntityAI> entries = new array<EntityAI>();
-    player.GetInventory().EnumerateInventory(InventoryTraversalType.LEVELORDER, entries);
+    CollectTradeInventory(player, entries);
     foreach (EntityAI entry: entries) {
       ItemBase item = ItemBase.Cast(entry);
       if (!item) continue;
@@ -773,7 +862,7 @@ class DDMServer {
       }
       row.Count++;
       if (!IsCargo(item)) row.Equipped = true;
-      if (!row.Protected && product.Stock < product.Capacity && CanSellFromCargo(player, item)) row.Sellable++;
+      if (!row.Protected && CanSellFromCargo(player, item)) row.Sellable++;
     }
   }
 

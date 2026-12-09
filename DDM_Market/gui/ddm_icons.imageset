@@ -342,5 +342,107 @@ ImageSetClass {
    Size 1 1
    Flags 0
   }
+  ImageSetDefClass edge_bulk_normal {
+   Name "edge_bulk_normal"
+   Pos 5 241
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_bulk_normal {
+   Name "fill_bulk_normal"
+   Pos 5 249
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_bulk_hover {
+   Name "edge_bulk_hover"
+   Pos 21 241
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_bulk_hover {
+   Name "fill_bulk_hover"
+   Pos 21 249
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_bulk_active {
+   Name "edge_bulk_active"
+   Pos 37 241
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_bulk_active {
+   Name "fill_bulk_active"
+   Pos 37 249
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_bulk_disabled {
+   Name "edge_bulk_disabled"
+   Pos 53 241
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_bulk_disabled {
+   Name "fill_bulk_disabled"
+   Pos 53 249
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_background {
+   Name "base_background"
+   Pos 5 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_panel {
+   Name "base_panel"
+   Pos 17 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_card {
+   Name "base_card"
+   Pos 29 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_hover {
+   Name "base_hover"
+   Pos 41 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_border {
+   Name "base_border"
+   Pos 53 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_primary {
+   Name "base_primary"
+   Pos 65 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_secondary {
+   Name "base_secondary"
+   Pos 77 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_accent {
+   Name "base_accent"
+   Pos 89 225
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass base_sell_all {
+   Name "base_sell_all"
+   Pos 101 225
+   Size 1 1
+   Flags 0
+  }
  }
 }
