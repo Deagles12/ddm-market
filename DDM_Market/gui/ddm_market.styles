@@ -10,10 +10,6 @@
                 <Item Name="Highlight" Image="selection" />
                 <Item Name="ScrollBarCenter" Image="scroll" />
             </State>
-            <State Name="Highlight">
-                <Item Name="Highlight" Image="selection" />
-                <Item Name="ScrollBarCenter" Image="scroll" />
-            </State>
         </Style>
     </Widget>
     <Widget Name="ButtonWidget">
