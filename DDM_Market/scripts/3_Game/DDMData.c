@@ -232,6 +232,12 @@ class DDMLedger {
 	ref array<ref DDMContribution> Contributions = new array<ref DDMContribution>();
 };
 
+// Read-only input shape for the legacy JSON; split saves use only v4 fields.
+class DDMLegacyLedger : DDMLedger {
+	ref array<ref DDMStock> Stocks = new array<ref DDMStock>();
+	ref array<ref DDMPricePoint> History = new array<ref DDMPricePoint>();
+};
+
 class DDMPersistenceMetrics {
 	int LastSaveTime = 0;
 	int SaveDurationMs = 0;

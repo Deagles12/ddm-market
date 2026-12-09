@@ -93,3 +93,7 @@ Static checks do not establish DayZ layout rendering, input/focus behavior or tr
 - [ ] Cover 0, 1, 11, 12 and 13 matching results and a search that shrinks from page 3 to page 1. Clear search, change category and repeat with Inventory and Favorites.
 - [ ] At 1280x720 and 1920x1080, test long item names, large prices, owned counts and stock labels at default and larger supported UI scales. Card and page controls must not collide.
 - [ ] Confirm no mixed-version testing: the row limit is shared between client and server; the old six-row client does not support a 12-row response.
+
+## Legacy ledger migration smoke test
+
+When the saved ledger is v3 and the catalog matches a single (or implicit) zone, the first server start must convert stock and price history into zone 0 before writing both v4 files. Compare every account, item count and historical price point against a copy of the original; verify the original is unchanged and that a second start loads the split files. Add separate v1/v2 fixtures to confirm older orders remain paid or expired as appropriate. Multi-zone legacy ledgers and mismatches must fail closed; use the offline migration tool on a copy and choose the stock split explicitly.

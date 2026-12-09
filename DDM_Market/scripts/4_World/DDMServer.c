@@ -238,18 +238,6 @@ class DDMServer {
     
     if (!LoadLedger()) { Print("[DDM] Ledger load failed; market locked"); return; }
     
-    if (m_State.Version < 3) {
-      foreach (DDMOrder legacy: m_State.Orders) {
-        if (!legacy) continue;
-        legacy.Paid = true;
-        legacy.Expired = !legacy.Complete;
-      }
-      m_State.Version = 3;
-      if (!SaveHot()) return;
-    }
-    if (m_State.Version == 3) {
-      if (!MigrateV3ToV4()) return;
-    }
     if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>();
     if (!m_State.Contributions) m_State.Contributions = new array<ref DDMContribution>();
     if (!m_State.ZoneStocks) m_State.ZoneStocks = new array<ref DDMZoneStock>();
@@ -978,15 +966,24 @@ class DDMServer {
     
     if (FileExist(STATE) && (!loadedHot || !loadedCold)) {
       Print("[DDM] Loading legacy monolithic ledger");
-      DDMLedger legacy = new DDMLedger();
-      if (JsonFileLoader<DDMLedger>.LoadFile(STATE, legacy, error)) {
-        m_State = legacy;
-        if (!SplitLedger()) return false;
-        if (!SaveHot() || !SaveCold()) return false;
-        Print("[DDM] Legacy ledger migrated to hot/cold format");
-        loadedHot = true;
-        loadedCold = true;
+      DDMLegacyLedger legacy = new DDMLegacyLedger();
+      if (!JsonFileLoader<DDMLegacyLedger>.LoadFile(STATE, legacy, error) || !legacy) {
+        Print("[DDM] Legacy ledger is unreadable; refusing to initialize a new ledger");
+        return false;
       }
+      if (!NormalizeLegacyForSplit(legacy)) {
+        Print("[DDM] Legacy ledger needs offline migration; review tools/migrate_ledger.py");
+        return false;
+      }
+      m_State = legacy;
+      if (!SplitLedger() || !VerifyLedgerHot(m_StateHot) || !VerifyLedgerCold(m_StateCold)) {
+        Print("[DDM] Legacy migration produced invalid ledger data");
+        return false;
+      }
+      if (!SaveHot() || !SaveCold()) return false;
+      Print("[DDM] Legacy ledger migrated to hot/cold format");
+      loadedHot = true;
+      loadedCold = true;
     }
     
     if (!loadedHot) {
@@ -1085,8 +1082,8 @@ class DDMServer {
     if (FileExist(targetPath)) {
       if (FileExist(backupPath) && !DeleteFile(backupPath)) return false;
       if (!CopyFile(targetPath, backupPath)) return false;
+      if (!DeleteFile(targetPath)) return false;
     }
-    if (!DeleteFile(targetPath)) return false;
     if (!CopyFile(stagePath, targetPath)) return false;
     DeleteFile(stagePath);
     return true;
@@ -1181,11 +1178,41 @@ class DDMServer {
     return true;
   }
 
-  protected bool MigrateV3ToV4() {
-    Print("[DDM] Migrating ledger v3 -> v4 (zone-aware stocks)");
-    m_State.Version = 4;
-    if (!SaveHot()) return false;
-    if (!SaveCold()) return false;
+  protected bool NormalizeLegacyForSplit(DDMLegacyLedger legacy) {
+    if (legacy.Version == 4) return true;
+    // A stock split across multiple zones needs an operator-selected policy.
+    if (legacy.Version < 1 || legacy.Version > 3 || legacy.Pending != "" || m_Config.Zones.Count() > 1) return false;
+    if (!legacy.Stocks || legacy.Stocks.Count() != m_Config.Products.Count() || !legacy.History) return false;
+
+    map<string, int> stockByClass = new map<string, int>();
+    foreach (DDMStock stock: legacy.Stocks) {
+      if (!stock || stock.Count < 0 || stockByClass.Contains(stock.ClassName)) return false;
+      stockByClass.Insert(stock.ClassName, stock.Count);
+    }
+
+    legacy.ZoneStocks = new array<ref DDMZoneStock>();
+    foreach (DDMProduct product: m_Config.Products) {
+      if (!product || !stockByClass.Contains(product.ClassName)) return false;
+      int capacity = product.Capacity;
+      if (m_Config.Zones.Count() == 1 && m_Config.Zones[0].CapacityOverride > 0) capacity = m_Config.Zones[0].CapacityOverride;
+      int count = stockByClass.Get(product.ClassName);
+      if (count > capacity) return false;
+      legacy.ZoneStocks.Insert(new DDMZoneStock(0, product.ClassName, count));
+    }
+
+    legacy.ZoneHistory = new array<ref DDMZonePricePoint>();
+    foreach (DDMPricePoint point: legacy.History) {
+      if (!point || !stockByClass.Contains(point.ClassName)) return false;
+      legacy.ZoneHistory.Insert(new DDMZonePricePoint(0, point.ClassName, point.Price, point.Time));
+    }
+    if (legacy.Version < 3) {
+      foreach (DDMOrder oldOrder: legacy.Orders) {
+        if (!oldOrder) continue;
+        oldOrder.Paid = true;
+        oldOrder.Expired = !oldOrder.Complete;
+      }
+    }
+    legacy.Version = 4;
     return true;
   }
 

@@ -37,7 +37,7 @@ class LivingEconomy(unittest.TestCase):
         self.assertEqual([n * unit for n in contributions], [20, 15, 10])
         self.assertIn('share.PaymentId != ""', SERVER)
         self.assertIn('order.Paid = true;', SERVER)
-        self.assertIn('legacy.Paid = true;', SERVER)
+        self.assertIn('oldOrder.Paid = true;', SERVER)
 
     def test_epoch_days_match_calendar(self):
         for year in (1970, 1999, 2000, 2024, 2026, 2100):
