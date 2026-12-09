@@ -77,7 +77,8 @@ class DDMMenu extends UIScriptedMenu {
 	protected int m_Page;
 	protected int m_FilterChanged;
 	protected TextWidget m_PageLabel;
-	protected TextWidget m_Title;
+	protected TextWidget m_TraderLabel;
+	protected bool m_GameplaySuppressed;
 	protected ItemPreviewWidget m_Preview;
 	protected EntityAI m_PreviewEntity;
 	protected string m_PreviewClass;
@@ -127,7 +128,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_CartAdd = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartAdd"));
 		m_CartClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartClear"));
 		m_CartCheckout = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartCheckout"));
-		m_Title = TextWidget.Cast(layoutRoot.FindAnyWidget("Title"));
+		m_TraderLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("TraderLabel"));
 		m_Preview = ItemPreviewWidget.Cast(layoutRoot.FindAnyWidget("Preview"));
 		m_PageLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("PageLabel"));
 		m_List = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Catalog"));
@@ -185,6 +186,7 @@ class DDMMenu extends UIScriptedMenu {
 		super.OnShow();
 		if (!m_List || !m_Status) return;
 		layoutRoot.Show(true);
+		SuppressGameplay();
 		Print("[DDM UI] Market opened");
 		PlayerBase p = PlayerBase.Cast(GetGame().GetPlayer());
 		if (p) m_Revision = p.DDMClientRevision;
@@ -192,13 +194,36 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	override void OnHide() {
 		Print("[DDM UI] Market closed");
+		RestoreGameplay();
 		ClearAllPreviews();
 		if (m_Cart) m_Cart.Clear();
 		if (m_CartRows) m_CartRows.Clear();
 		if (m_Loot) m_Loot.Clear();
 		super.OnHide();
 	}
-	void ~DDMMenu() { ClearAllPreviews(); }
+	void ~DDMMenu() { RestoreGameplay(); ClearAllPreviews(); }
+	protected void SuppressGameplay() {
+		if (m_GameplaySuppressed || !GetGame()) return;
+		Mission mission = GetGame().GetMission();
+		if (!mission) return;
+		mission.AddActiveInputExcludes({"menu"});
+		mission.AddActiveInputRestriction(EInputRestrictors.INVENTORY);
+		Hud hud = mission.GetHud();
+		if (hud) { hud.ShowHudUI(false); hud.ShowQuickbarUI(false); }
+		GetGame().GetUIManager().ShowUICursor(true);
+		m_GameplaySuppressed = true;
+	}
+	protected void RestoreGameplay() {
+		if (!m_GameplaySuppressed) return;
+		m_GameplaySuppressed = false;
+		if (!GetGame()) return;
+		Mission mission = GetGame().GetMission();
+		if (!mission) return;
+		mission.RemoveActiveInputExcludes({"menu"}, true);
+		mission.RemoveActiveInputRestriction(EInputRestrictors.INVENTORY);
+		Hud hud = mission.GetHud();
+		if (hud) { hud.ShowHudUI(true); hud.ShowQuickbarUI(true); }
+	}
 	protected void ClearPreview() {
 		if (m_Preview) { m_Preview.SetItem(null); m_Preview.Show(false); }
 		if (m_PreviewEntity && GetGame()) GetGame().ObjectDelete(m_PreviewEntity);
@@ -322,7 +347,11 @@ class DDMMenu extends UIScriptedMenu {
 				if (!m_Snapshot.Favorites && m_Tab == 4) { m_Tab = 1; m_FavoritesOnly = false; }
 				if (!m_Snapshot.SmartInventory && m_Tab == 2) { m_Tab = 1; m_InventoryOnly = false; }
 				m_Status.SetText(m_Snapshot.Status);
-				if (m_Title) m_Title.SetText("DDM Market  /  " + m_Snapshot.Trader);
+				if (m_TraderLabel) {
+					string traderLabel = m_Snapshot.Trader;
+					if (traderLabel.Length() > 20) traderLabel = traderLabel.Substring(0, 17) + "...";
+					m_TraderLabel.SetText(traderLabel);
+				}
 				if (m_Snapshot.Token > 0) m_Balance.SetText(m_Snapshot.Balance.ToString() + " CR");
 				else m_Balance.SetText("-- CR");
 				if (m_ReceivedFilter == "") {

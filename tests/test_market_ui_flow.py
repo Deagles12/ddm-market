@@ -7,6 +7,19 @@ SOURCE = (Path(__file__).resolve().parents[1] / "DDM_Market/scripts/5_Mission/DD
 
 
 class MarketUiFlow(unittest.TestCase):
+    def test_market_modal_captures_input_and_restores_hud(self):
+        menu = (Path(__file__).resolve().parents[1] / "DDM_Market/scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+        show = menu.split("override void OnShow()", 1)[1].split("override void OnHide()", 1)[0]
+        hide = menu.split("override void OnHide()", 1)[1].split("void ~DDMMenu()", 1)[0]
+        self.assertIn("SuppressGameplay()", show)
+        self.assertIn("RestoreGameplay()", hide)
+        for method in ("ActiveInputExcludes", "ActiveInputRestriction"):
+            self.assertIn("Add" + method, menu)
+            self.assertIn("Remove" + method, menu)
+        for method in ("ShowHudUI", "ShowQuickbarUI"):
+            self.assertIn(method + "(false)", menu)
+            self.assertIn(method + "(true)", menu)
+
     def test_cart_has_visible_contents_and_selected_item_removal(self):
         self.assertIn('FindAnyWidget("CartContents")', SOURCE)
         self.assertIn('name == "CartRemove"', SOURCE)

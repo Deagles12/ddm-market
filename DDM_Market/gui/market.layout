@@ -1,7 +1,8 @@
 FrameWidgetClass DDMRoot { position 0.028000 0.044000 size 0.944000 0.912000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
  {
   PanelWidgetClass Backdrop { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
-  TextWidgetClass Title { position 0.020000 0.012000 size 0.172000 0.068000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "MARKET" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 26 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+  TextWidgetClass Title { position 0.020000 0.010000 size 0.172000 0.038000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "DDM Market" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 23 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
+  TextWidgetClass TraderLabel { position 0.020000 0.049000 size 0.157000 0.030000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" left "text valign" center color 0.77 0.75 0.67 1 ignorepointer 1 }
   TextWidgetClass Balance { position 0.791000 0.016000 size 0.109000 0.060000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "-- CR" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" right "text valign" center color 0.92 0.70 0.44 1 ignorepointer 1 }
   ButtonWidgetClass Refresh { position 0.910000 0.025000 size 0.034000 0.049000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
    {
@@ -38,7 +39,7 @@ FrameWidgetClass DDMRoot { position 0.028000 0.044000 size 0.944000 0.912000 hex
    } }
   ImageWidgetClass HeaderRule { position 0.014000 0.095000 size 0.972000 0.002000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" color 0.86 0.69 0.49 1 ignorepointer 1 }
   ImageWidgetClass FooterRule { position 0.014000 0.943000 size 0.972000 0.002000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:edge_normal" color 0.58 0.60 0.53 1 ignorepointer 1 }
-  FrameWidgetClass TradePanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
+  FrameWidgetClass TradePanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
    {
     PanelWidgetClass CatalogSurface { position 0.184000 0.111000 size 0.475000 0.691000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
     PanelWidgetClass CategoryPanel { position 0.014000 0.111000 size 0.163000 0.691000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
@@ -342,7 +343,7 @@ FrameWidgetClass DDMRoot { position 0.028000 0.044000 size 0.944000 0.912000 hex
     TextWidgetClass BulletinTitle { position 0.020000 0.013000 size 0.954000 0.065000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Overview" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 21 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
     TextListboxWidgetClass Catalog { position 0.020000 0.092000 size 0.954000 0.890000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDM_Mono }
    } }
-  FrameWidgetClass BasketPanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0
+  FrameWidgetClass BasketPanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 ignorepointer 1
    {
     PanelWidgetClass BasketSurface { position 0.014000 0.816000 size 0.972000 0.115000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
     ImageWidgetClass CartGlyph { position 0.025000 0.830000 size 0.021000 0.033000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 image0 "set:ddm_icons image:cart" ignorepointer 1 }
@@ -367,7 +368,7 @@ FrameWidgetClass DDMRoot { position 0.028000 0.044000 size 0.944000 0.912000 hex
       TextWidgetClass CartCheckoutLabel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Checkout" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 16 "text halign" center "text valign" center color 1 1 1 1 ignorepointer 1 }
      } }
    } }
-  FrameWidgetClass InventoryPanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 visible 0
+  FrameWidgetClass InventoryPanel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 visible 0 ignorepointer 1
    {
     PanelWidgetClass InventorySurface { position 0.014000 0.816000 size 0.972000 0.115000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPanel ignorepointer 1 }
     TextWidgetClass InventoryValue { position 0.027000 0.824000 size 0.450000 0.045000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 18 "text halign" left "text valign" center color 1 1 1 1 ignorepointer 1 }
