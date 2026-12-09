@@ -35,13 +35,14 @@ ICONS = {
 }
 SIZE = 32
 SCALE = 4
-COLORS = {"heart": (238,132,143,255), "ammo": (224,191,130,255)}
+COLORS = {"heart": (232,181,122,255), "ammo": (232,181,122,255)}
 SURFACES = {
-    "normal": ((78, 82, 87), (31, 34, 38)),
-    "hover": ((154, 161, 169), (45, 50, 55)),
-    "active": ((211, 216, 223), (55, 61, 67)),
-    "disabled": ((58, 62, 67), (26, 29, 32)),
-    "panel": ((79, 83, 89), (25, 28, 31)),
+    "normal": ((64, 67, 55), (41, 44, 36)),
+    "hover": ((132, 124, 97), (60, 61, 48)),
+    "active": ((211, 155, 94), (130, 89, 48)),
+    "disabled": ((47, 49, 42), (31, 34, 28)),
+    "panel": ((71, 73, 60), (27, 30, 24)),
+    "primary": ((175, 119, 66), (103, 66, 36)),
 }
 
 
@@ -70,8 +71,8 @@ def atlas(path):
                     draw.ellipse(box,outline=shade,width=2*SCALE)
         texture.paste(cell.resize((SIZE,SIZE),Image.Resampling.LANCZOS), (index%8*SIZE,index//8*SIZE))
     swatch = ImageDraw.Draw(texture)
-    swatch.rectangle((228,100,235,107), fill=(36,36,36,255))
-    swatch.rectangle((244,100,251,107), fill=(75,75,75,255))
+    swatch.rectangle((228,100,235,107), fill=(81,75,57,255))
+    swatch.rectangle((244,100,251,107), fill=(108,103,83,255))
     tiles = {}
     for index, (state, colors) in enumerate(SURFACES.items()):
         for row, (prefix, rgb) in enumerate(zip(("edge", "fill"), colors)):

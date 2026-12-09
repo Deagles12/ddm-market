@@ -254,5 +254,17 @@ ImageSetClass {
    Size 1 1
    Flags 0
   }
+  ImageSetDefClass edge_primary {
+   Name "edge_primary"
+   Pos 245 113
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_primary {
+   Name "fill_primary"
+   Pos 245 121
+   Size 1 1
+   Flags 0
+  }
  }
 }
