@@ -43,6 +43,7 @@ class DDMMenu extends UIScriptedMenu {
 	protected ButtonWidget m_CartClear;
 	protected ButtonWidget m_CartCheckout;
 	protected EditBoxWidget m_Search;
+	protected ButtonWidget m_ClearSearch;
 	protected TextWidget m_Balance;
 	protected TextWidget m_Status;
 	protected TextWidget m_Detail;
@@ -119,6 +120,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_PageLabel = TextWidget.Cast(layoutRoot.FindAnyWidget("PageLabel"));
 		m_List = TextListboxWidget.Cast(layoutRoot.FindAnyWidget("Catalog"));
 		m_Search = EditBoxWidget.Cast(layoutRoot.FindAnyWidget("Search"));
+		m_ClearSearch = ButtonWidget.Cast(layoutRoot.FindAnyWidget("ClearSearch"));
 		m_Balance = TextWidget.Cast(layoutRoot.FindAnyWidget("Balance"));
 		m_Status = TextWidget.Cast(layoutRoot.FindAnyWidget("Status"));
 		m_Detail = TextWidget.Cast(layoutRoot.FindAnyWidget("Detail"));
@@ -138,6 +140,7 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		if (m_Preview) m_Preview.Show(false);
 		m_Icons.Tip(m_Search, "Search items, classes or categories");
+		if (m_ClearSearch) m_Icons.Tip(m_ClearSearch, "Clear search");
 		m_Icons.Tip(layoutRoot.FindAnyWidget("MarketFilter"), "Toggle owned items filter");
 		m_Icons.Tip(m_Sort, "Sort by price, demand or proceeds per slot");
 		m_Icons.Tip(m_Favorite, "Add or remove favorite");
@@ -367,15 +370,22 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		string filter = m_Search.GetText();
 		layoutRoot.FindAnyWidget("SearchHint").Show(filter == "");
+		if (m_ClearSearch) m_ClearSearch.Enable(filter != "");
 		filter.ToLower();
 		if (filter.Length() > 64) filter = filter.Substring(0, 64);
-		if (filter != m_Filter) { m_Filter = filter; m_FilterChanged = GetGame().GetTime(); }
-		if (m_FullCatalog.Count() > 0 && m_Filter != "") {
-			ApplyLocalFilter();
-			m_LocalFilterActive = true;
-		} else {
-			m_LocalFilterActive = false;
-			m_LocalFilteredRows.Clear();
+		bool filterChanged = filter != m_Filter;
+		if (filterChanged) {
+			m_Filter = filter;
+			m_FilterChanged = GetGame().GetTime();
+			MarkCardsDirty();
+			MarkDetailDirty();
+			MarkPreviewDirty();
+			MarkCartDirty();
+		}
+		if (m_DirtyCards) {
+			m_LocalFilterActive = m_Snapshot && m_FullCatalog.Count() > 0 && m_Filter != "" && m_Tab != 0 && m_Tab != 3;
+			if (m_LocalFilterActive) ApplyLocalFilter();
+			else m_LocalFilteredRows.Clear();
 		}
 		if (!m_Waiting && m_Filter != m_SentFilter && GetGame().GetTime() - m_FilterChanged >= 550) { m_Page = 0; Send(DDMProtocol.REFRESH, ""); }
 		Detail();
@@ -782,6 +792,7 @@ class DDMMenu extends UIScriptedMenu {
 		if (!w) return false;
 		string name = w.GetName();
 		if (name == "Close") { Close(); return true; }
+		if (w == m_ClearSearch && m_Search) { m_Search.SetText(""); return true; }
 		int card = m_Cards.Find(w);
 		if (card >= 0 && card < m_Visible.Count()) {
 			m_SelectedIndex = card;

@@ -74,3 +74,15 @@
 3. At the market, press F6, select the stocked item, buy one, and record item count, wallet, stock and ledger revision. With the pristine, empty purchased item in hands, refresh and sell it back. Verify inventory, wallet and stock again. Close and reopen F6, then restart the server cleanly and recheck the ledger and inventory.
 4. Press F7, open an existing trader, load an item rule, and change the filter so that item disappears. Saving must not change the hidden rule. Reload the item, apply a rule, and confirm that the market reflects the new permissions; restart and check that the rule persists.
 5. On a separate copy of the test profile and character storage, interrupt the server after an inventory mutation but before journal cleanup. On restart require the market to stay locked if `Pending.json` exists. Run `python tools/inspect_recovery.py <profile>/DDM_Market` and compare the ledger, backup and journal with actual inventory. Treat the physical inventory outcome as an observation; the journal does not guarantee which inventory state DayZ persisted.
+
+## Market UI redesign, phase 1 — NOT RUN
+
+On a disposable dedicated server and retail client with matching builds, compare against the pre-redesign build using the same trader, profile and catalog. Record the build/PBO hash, display resolution, UI scale and client/server RPT errors.
+
+- [ ] On 1920×1080 and 1280×720 at default UI scale, and on 2560×1440 or an ultrawide display if available, verify the catalogue has more usable space than before. Check row text, scrolling and selection with a full page and long item names. Repeat at a larger supported UI scale; no overlap, clipped controls or off-screen buttons.
+- [ ] Select two different catalogue items. The right-hand pane updates preview, price and stock for each; the primary purchase action is prominent and acts on the selected item through the existing flow. Verify the empty-selection, out-of-stock and insufficient-funds states do not leave an actionable stale item.
+- [ ] Type a query, including one with zero results, then click the new clear-search button. The input clears and the unsearched catalogue returns without reopening. Clear again when empty; verify unrelated filters do not reset unless that is also baseline behavior.
+- [ ] Compare tab switches, filters, pagination and cart behavior to baseline: add/remove, switch tabs/pages, search/clear, checkout and rejected checkout. Verify existing selection/cart retention or reset rules, and reopen/close without stuck input.
+- [ ] Confirm no RPC or economy code/protocol changes in the diff. In runtime, compare request flow and resulting inventory, stock, prices and balance with baseline for a successful purchase and a rejected one. Clearing search must not send a purchase or checkout request.
+
+Static checks do not establish DayZ layout rendering, input/focus behavior or transaction parity. This checklist remains NOT RUN until the matching builds are exercised in DayZ; mark unavailable display configurations separately.
