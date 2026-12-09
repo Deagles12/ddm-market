@@ -11,7 +11,10 @@ class DDMIconRack {
 	protected int m_Next;
 	protected TextWidget m_Hint;
 	protected string m_LastHint;
-	protected bool m_Dirty;
+	protected bool m_HintDirty = true;
+	protected Widget m_HoverWidget;
+	protected Widget m_HoverButton;
+	protected bool m_HoverMatches;
 
 	void DDMIconRack(Widget root) {
 		m_Hint = TextWidget.Cast(root.FindAnyWidget("HoverHint"));
@@ -28,7 +31,7 @@ class DDMIconRack {
 	}
 
 	void Tip(Widget target, string text) {
-		if (target) m_Tips.Set(target, text);
+		if (target && (!m_Tips.Contains(target) || m_Tips.Get(target) != text)) { m_Tips.Set(target, text); m_HintDirty = true; }
 	}
 
 	void Begin() { m_Next = 0; }
@@ -45,7 +48,6 @@ class DDMIconRack {
 		cell.Number.SetText(value);
 		cell.Root.Show(true);
 		Tip(cell.Root, tip);
-		m_Dirty = true;
 	}
 
 	static int GlyphColor(string icon) {
@@ -63,6 +65,10 @@ class DDMIconRack {
 
 	bool Hover(Widget button) {
 		Widget w = GetWidgetUnderCursor();
+		if (!m_HintDirty && m_HoverWidget == w && m_HoverButton == button) return m_HoverMatches;
+		m_HintDirty = false;
+		m_HoverWidget = w;
+		m_HoverButton = button;
 		bool matches = false;
 		string hint = "";
 		while (w) {
@@ -74,6 +80,7 @@ class DDMIconRack {
 			m_Hint.SetText(hint);
 			m_LastHint = hint;
 		}
+		m_HoverMatches = matches;
 		return matches;
 	}
 

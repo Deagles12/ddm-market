@@ -1,0 +1,33 @@
+"""Source contracts for market presentation and client-side safety."""
+from pathlib import Path
+import unittest
+
+
+SOURCE = (Path(__file__).resolve().parents[1] / "DDM_Market/scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+
+
+class MarketUiFlow(unittest.TestCase):
+    def test_cart_has_visible_contents_and_selected_item_removal(self):
+        self.assertIn('FindAnyWidget("CartContents")', SOURCE)
+        self.assertIn('name == "CartRemove"', SOURCE)
+        self.assertIn('m_Cart.RemoveOrdered(removeIndex)', SOURCE)
+
+    def test_preview_has_single_owner_and_no_temporary_attachment_spawn(self):
+        clear = SOURCE.split("protected void ClearPreview()", 1)[1].split("protected void ClearAllPreviews()", 1)[0]
+        self.assertLess(clear.index("SetItem(null)"), clear.index("ObjectDelete(m_PreviewEntity)"))
+        self.assertNotIn("m_PreviewCache", SOURCE)
+        self.assertNotIn("CreateObjectEx(attachmentClass", SOURCE)
+        self.assertNotIn("CreateObjectEx(className", SOURCE.split("protected void ToggleTryOn", 1)[1])
+        self.assertIn("m_PreviewRefreshAt", SOURCE)
+
+    def test_live_rpc_actions_require_confirmed_page(self):
+        self.assertIn("m_Page == m_Snapshot.Page", SOURCE)
+        self.assertIn("m_Filter == m_SentFilter && !m_LocalFilterActive", SOURCE)
+
+    def test_metrics_render_on_dirty_detail(self):
+        self.assertIn("RenderMetrics(r, held);", SOURCE)
+        self.assertNotIn("\n\t\tDetail();", SOURCE)
+
+
+if __name__ == "__main__":
+    unittest.main()
