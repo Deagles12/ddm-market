@@ -86,3 +86,10 @@ On a disposable dedicated server and retail client with matching builds, compare
 - [ ] Confirm no RPC or economy code/protocol changes in the diff. In runtime, compare request flow and resulting inventory, stock, prices and balance with baseline for a successful purchase and a rejected one. Clearing search must not send a purchase or checkout request.
 
 Static checks do not establish DayZ layout rendering, input/focus behavior or transaction parity. This checklist remains NOT RUN until the matching builds are exercised in DayZ; mark unavailable display configurations separately.
+
+## Market UI redesign, 12-card catalog - NOT RUN
+
+- [ ] With matching client/server PBOs and 25 eligible items, verify page counts 12 / 12 / 1. Click the 12th card, next/previous and the final card; the details must always match the visible selection.
+- [ ] Cover 0, 1, 11, 12 and 13 matching results and a search that shrinks from page 3 to page 1. Clear search, change category and repeat with Inventory and Favorites.
+- [ ] At 1280x720 and 1920x1080, test long item names, large prices, owned counts and stock labels at default and larger supported UI scales. Card and page controls must not collide.
+- [ ] Confirm no mixed-version testing: the row limit is shared between client and server; the old six-row client does not support a 12-row response.
