@@ -11,6 +11,27 @@ class DDMSearchIndexState {
 
 class DDMVerifyLedger { int Version; int Revision; };
 
+// On-disk readers must not inherit the write-model defaults for missing keys.
+class DDMReadLedgerHot : DDMLedgerHot {
+  void DDMReadLedgerHot() {
+    Version = 0;
+    Revision = 0;
+    Accounts = null;
+    ZoneStocks = null;
+    DemandStats = null;
+  }
+};
+
+class DDMReadLedgerCold : DDMLedgerCold {
+  void DDMReadLedgerCold() {
+    Version = 0;
+    News = null;
+    ZoneHistory = null;
+    Orders = null;
+    Contributions = null;
+  }
+};
+
 class DDMServer {
   static const string DIR = "$profile:DDM_Market";
   static const string CONFIG = "$profile:DDM_Market/Config.json";
@@ -25,6 +46,7 @@ class DDMServer {
   static const string BACKUP = "$profile:DDM_Market/Ledger.previous.json";
   static const string BACKUP_HOT = "$profile:DDM_Market/LedgerHot.previous.json";
   static const string BACKUP_COLD = "$profile:DDM_Market/LedgerCold.previous.json";
+  static const string SPLIT_LEDGER_MARKER = "$profile:DDM_Market/LedgerSplit.lock";
   static const int MAX_REVISION = 1999999999;
   static const int IDEMPOTENCY_TTL = 3600000;
   static const int FLUSH_INTERVAL_MS = 5000;
@@ -230,7 +252,6 @@ class DDMServer {
     
     if (!RecoverPendingTrades()) { Print("[DDM] Crash recovery failed; manual reconciliation required"); return; }
     
-    if (!FileExist(STATE) && FileExist(BACKUP)) { Print("[DDM] Ledger missing but backup exists; refusing reset"); return; }
     
     m_State = new DDMLedger();
     m_StateHot = new DDMLedgerHot();
@@ -898,73 +919,14 @@ class DDMServer {
   }
 
   protected bool LoadLedger() {
+    // Split-ledger evidence is irreversible during normal operation. A missing
+    // half cannot authorize falling back to legacy state or creating new balances.
+    if (HasSplitLedgerEvidence()) return LoadActiveSplitLedger();
+
     string error;
-    bool loadedHot = false;
-    bool loadedCold = false;
-    
-    if (FileExist(STATE_HOT_STAGE)) {
-      Print("[DDM] RECOVERY: Found staged hot ledger, attempting promotion");
-      if (JsonFileLoader<DDMLedgerHot>.LoadFile(STATE_HOT_STAGE, m_StateHot, error)) {
-        if (VerifyLedgerHot(m_StateHot)) {
-          if (PromoteStaged(STATE_HOT_STAGE, STATE_HOT, BACKUP_HOT)) {
-            loadedHot = true;
-            Print("[DDM] RECOVERY: Staged hot ledger promoted successfully");
-          }
-        } else {
-          Print("[DDM] RECOVERY: Staged hot ledger verification failed");
-          DeleteFile(STATE_HOT_STAGE);
-        }
-      }
-    }
-    
-    if (!loadedHot && FileExist(STATE_HOT)) {
-      if (JsonFileLoader<DDMLedgerHot>.LoadFile(STATE_HOT, m_StateHot, error)) {
-        if (VerifyLedgerHot(m_StateHot)) {
-          loadedHot = true;
-        } else {
-          Print("[DDM] Hot ledger corrupted, attempting backup");
-          if (FileExist(BACKUP_HOT) && JsonFileLoader<DDMLedgerHot>.LoadFile(BACKUP_HOT, m_StateHot, error) && VerifyLedgerHot(m_StateHot)) {
-            loadedHot = true;
-            Print("[DDM] Restored hot ledger from backup");
-          } else {
-            Print("[DDM] Hot ledger backup also corrupted");
-          }
-        }
-      }
-    }
-    
-    if (FileExist(STATE_COLD_STAGE)) {
-      Print("[DDM] RECOVERY: Found staged cold ledger, attempting promotion");
-      if (JsonFileLoader<DDMLedgerCold>.LoadFile(STATE_COLD_STAGE, m_StateCold, error)) {
-        if (VerifyLedgerCold(m_StateCold)) {
-          if (PromoteStaged(STATE_COLD_STAGE, STATE_COLD, BACKUP_COLD)) {
-            loadedCold = true;
-            Print("[DDM] RECOVERY: Staged cold ledger promoted successfully");
-          }
-        } else {
-          Print("[DDM] RECOVERY: Staged cold ledger verification failed");
-          DeleteFile(STATE_COLD_STAGE);
-        }
-      }
-    }
-    
-    if (!loadedCold && FileExist(STATE_COLD)) {
-      if (JsonFileLoader<DDMLedgerCold>.LoadFile(STATE_COLD, m_StateCold, error)) {
-        if (VerifyLedgerCold(m_StateCold)) {
-          loadedCold = true;
-        } else {
-          Print("[DDM] Cold ledger corrupted, attempting backup");
-          if (FileExist(BACKUP_COLD) && JsonFileLoader<DDMLedgerCold>.LoadFile(BACKUP_COLD, m_StateCold, error) && VerifyLedgerCold(m_StateCold)) {
-            loadedCold = true;
-            Print("[DDM] Restored cold ledger from backup");
-          } else {
-            Print("[DDM] Cold ledger backup also corrupted");
-          }
-        }
-      }
-    }
-    
-    if (FileExist(STATE) && (!loadedHot || !loadedCold)) {
+    bool migrating = false;
+    if (FileExist(STATE)) {
+      migrating = true;
       Print("[DDM] Loading legacy monolithic ledger");
       DDMLegacyLedger legacy = new DDMLegacyLedger();
       if (!JsonFileLoader<DDMLegacyLedger>.LoadFile(STATE, legacy, error) || !legacy) {
@@ -976,24 +938,12 @@ class DDMServer {
         return false;
       }
       m_State = legacy;
-      if (!SplitLedger() || !VerifyLedgerHot(m_StateHot) || !VerifyLedgerCold(m_StateCold)) {
-        Print("[DDM] Legacy migration produced invalid ledger data");
+    } else {
+      if (FileExist(BACKUP) || FileExist(STATE_STAGE)) {
+        Print("[DDM] Legacy ledger missing with recovery files present; market locked");
         return false;
       }
-      if (!SaveHot() || !SaveCold()) return false;
-      Print("[DDM] Legacy ledger migrated to hot/cold format");
-      loadedHot = true;
-      loadedCold = true;
-    }
-    
-    if (!loadedHot) {
-      Print("[DDM] Initializing new hot ledger");
-      m_StateHot.Version = 4;
-      m_StateHot.Revision = 1;
-      m_StateHot.Accounts = new array<ref DDMAccount>();
-      m_StateHot.ZoneStocks = new array<ref DDMZoneStock>();
-      m_StateHot.DemandStats = new array<ref DDMDemandStats>();
-      m_StateHot.Pending = "";
+      Print("[DDM] Initializing new split ledger");
       int numZones = Math.Max(1, m_Config.Zones.Count());
       for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
         foreach (DDMProduct initial: m_Config.Products) {
@@ -1005,34 +955,72 @@ class DDMServer {
             if (zone.CapacityOverride > 0) capacity = zone.CapacityOverride;
             initialStock = Math.Clamp(initialStock, 0, capacity);
           }
-          m_StateHot.ZoneStocks.Insert(new DDMZoneStock(zoneIndex, initial.ClassName, initialStock));
+          m_State.ZoneStocks.Insert(new DDMZoneStock(zoneIndex, initial.ClassName, initialStock));
         }
       }
-      if (!SaveHot()) return false;
     }
-    
-    if (!loadedCold) {
-      Print("[DDM] Initializing new cold ledger");
-      m_StateCold.Version = 4;
-      m_StateCold.News = new array<string>();
-      m_StateCold.ZoneHistory = new array<ref DDMZonePricePoint>();
-      m_StateCold.Orders = new array<ref DDMOrder>();
-      m_StateCold.Contributions = new array<ref DDMContribution>();
-      if (!SaveCold()) return false;
+
+    if (!SplitLedger() || !VerifyLedgerHot(m_StateHot) || !VerifyLedgerCold(m_StateCold)) {
+      Print("[DDM] Initial split ledger data is invalid");
+      return false;
     }
-    
+    // Set the marker before the first write. A crash between files is ambiguous;
+    // preserve all artifacts and require repair rather than retrying from legacy.
+    if (!EnsureSplitLedgerMarker()) return false;
+    if (!SaveHot() || !SaveCold()) return false;
+    if (migrating) Print("[DDM] Legacy ledger migrated to hot/cold format");
+    return LoadActiveSplitLedger();
+  }
+
+  protected bool HasSplitLedgerEvidence() {
+    return FileExist(SPLIT_LEDGER_MARKER) || FileExist(STATE_HOT) || FileExist(STATE_COLD)
+      || FileExist(STATE_HOT_STAGE) || FileExist(STATE_COLD_STAGE)
+      || FileExist(BACKUP_HOT) || FileExist(BACKUP_COLD);
+  }
+
+  protected bool EnsureSplitLedgerMarker() {
+    if (FileExist(SPLIT_LEDGER_MARKER)) return true;
+    FileHandle marker = OpenFile(SPLIT_LEDGER_MARKER, FileMode.WRITE);
+    if (!marker) {
+      Print("[DDM] Cannot mark split ledger; market locked");
+      return false;
+    }
+    FPrintln(marker, "DDM split ledger active; do not remove during recovery.");
+    CloseFile(marker);
+    return FileExist(SPLIT_LEDGER_MARKER);
+  }
+
+  protected bool LoadActiveSplitLedger() {
+    if (FileExist(STATE_HOT_STAGE) || FileExist(STATE_COLD_STAGE)) {
+      Print("[DDM] Split ledger interrupted; market locked. Preserve all files for reconciliation");
+      return false;
+    }
+    string error;
+    DDMReadLedgerHot hot = new DDMReadLedgerHot();
+    DDMReadLedgerCold cold = new DDMReadLedgerCold();
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot)
+      || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString())
+      || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
+      Print("[DDM] Split ledger incomplete or invalid; market locked. No legacy or backup restore");
+      return false;
+    }
+    // Healthy split ledgers installed before the marker was added are eligible
+    // for retrofit, but no traffic can resume until the marker exists.
+    if (!EnsureSplitLedgerMarker()) return false;
+
+    m_StateHot = hot;
+    m_StateCold = cold;
     m_State = new DDMLedger();
-    m_State.Version = m_StateHot.Version;
-    m_State.Revision = m_StateHot.Revision;
-    m_State.Pending = m_StateHot.Pending;
-    m_State.Accounts = m_StateHot.Accounts;
-    m_State.ZoneStocks = m_StateHot.ZoneStocks;
-    m_State.DemandStats = m_StateHot.DemandStats;
-    m_State.ZoneHistory = m_StateCold.ZoneHistory;
-    m_State.Orders = m_StateCold.Orders;
-    m_State.Contributions = m_StateCold.Contributions;
-    m_State.News = m_StateCold.News;
-    
+    m_State.Version = hot.Version;
+    m_State.Revision = hot.Revision;
+    m_State.Pending = hot.Pending;
+    m_State.Accounts = hot.Accounts;
+    m_State.ZoneStocks = hot.ZoneStocks;
+    m_State.DemandStats = hot.DemandStats;
+    m_State.ZoneHistory = cold.ZoneHistory;
+    m_State.Orders = cold.Orders;
+    m_State.Contributions = cold.Contributions;
+    m_State.News = cold.News;
     return true;
   }
 
