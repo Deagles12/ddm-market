@@ -29,7 +29,7 @@ class CatalogDensity(unittest.TestCase):
 
     def test_selected_card_check_contrasts_with_amber_badge(self):
         marks = re.findall(r"ImageWidgetClass Tick [^}]+", LAYOUT)
-        self.assertEqual(len(marks), 15)
+        self.assertEqual(len(marks), 24)
         self.assertTrue(all('image:check" color 0.078431 0.086275 0.094118 1' in mark for mark in marks))
 
     def test_blank_catalog_explains_recovery_and_suppresses_trade_actions(self):
@@ -39,7 +39,7 @@ class CatalogDensity(unittest.TestCase):
         self.assertIn('countLabel = "1 item";', menu)
         for name in ("m_CartStage", "m_Buy", "m_Sell", "m_SellAll"):
             self.assertIn(f"{name}.Show(hasSelection)", menu)
-        self.assertIn("m_Favorite.Show(hasSelection)", menu)
+        self.assertIn("m_Favorite.Show(hasSelection && m_Snapshot && m_Snapshot.Favorites)", menu)
 
     def test_bulletin_titles_split_on_the_full_wire_separator(self):
         menu = (ROOT / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
@@ -54,7 +54,7 @@ class CatalogDensity(unittest.TestCase):
 
     def test_page_size_matches_cards_and_bindings(self):
         page_size = int(re.search(r"\bMAX_ROWS\s*=\s*(\d+);", PROTOCOL)[1])
-        self.assertEqual(page_size, 15)
+        self.assertEqual(page_size, 24)
         indexes = [int(n) for n in re.findall(r"ButtonWidgetClass Card(\d+)\s*\{", LAYOUT)]
         self.assertEqual(indexes, list(range(page_size)))
         for name in (r"Card(\d+)Active", r"CardTitle(\d+)", r"CardPrice(\d+)"):
@@ -63,13 +63,13 @@ class CatalogDensity(unittest.TestCase):
         self.assertEqual(len(re.findall(r"ItemPreviewWidgetClass CardPreview\s*\{", LAYOUT)), page_size)
         self.assertNotRegex(LAYOUT, r"CardGlyph\d+[^\n]+visible 1")
 
-    def test_native_fallback_fits_five_by_three_without_overlap(self):
+    def test_native_fallback_fits_six_by_four_without_overlap(self):
         cards = [
             tuple(map(float, m))
             for m in re.findall(r"ButtonWidgetClass Card\d+\s*\{ " + RECT, LAYOUT)
         ]
-        self.assertEqual(len({c[0] for c in cards}), 5)
-        self.assertEqual(len({c[1] for c in cards}), 3)
+        self.assertEqual(len({c[0] for c in cards}), 6)
+        self.assertEqual(len({c[1] for c in cards}), 4)
         left, top, width, height = self.bounds("CatalogSurface")
         _, nav_y, _, _ = self.bounds("Next")
         for x, y, w, h in cards:
@@ -105,16 +105,20 @@ class CatalogDensity(unittest.TestCase):
         self.assert_separate("MarketTab", "InventoryView", "FavoritesView", "OrdersTab", "OverviewTab", "Close", "Refresh", "Balance")
         self.assert_separate("Search", "ClearSearch", "Sort", "MarketFilter", "CatalogTitle", "CatalogCount", "Card0")
         # Specs children use the DetailSpecs coordinate space, not the Inspector's.
-        self.assert_separate("Detail", "Preview", "AttachmentsToggle", "DetailSpecs", "History", "Buy", "Sell")
+        self.assert_separate("Detail", "Preview", "AttachmentsToggle", "TradeSummary", "StatsToggle", "History", "Buy", "Sell", "SellAll", "SellAllHint")
         self.assert_separate(*[f"Metric{i}" for i in range(14)])
         menu = (ROOT / "scripts/5_Mission/DDMMenu.c").read_text(encoding="utf-8")
         _, top, _, normal_height = self.bounds("Preview")
         _, shelf, _, shelf_height = self.bounds("AttachmentSlotsPanel")
         attachment_height = float(re.search(r"if \(attachmentShelf\) previewHeight = ([\d.]+)", menu)[1])
-        shifted_top = float(re.search(r"m_DetailSpecs.SetPos\([\d.]+, ([\d.]+)\)", menu)[1])
+        stats_height = float(re.search(r"if \(m_ShowStats\) previewHeight = ([\d.]+)", menu)[1])
         self.assertLessEqual(top + attachment_height, shelf)
-        self.assertLessEqual(shelf + shelf_height, shifted_top)
-        self.assertLessEqual(top + normal_height, self.bounds("DetailSpecs")[1])
+        self.assertLessEqual(shelf + shelf_height, self.bounds("TradeSummary")[1])
+        self.assertLessEqual(top + normal_height, self.bounds("TradeSummary")[1])
+        self.assertLessEqual(top + stats_height, self.bounds("DetailSpecs")[1])
+        self.assert_separate("DetailSpecs", "StatsToggle", "History")
+        self.assertIn("bool attachmentShelf = !m_ShowStats", menu)
+        self.assertIn("m_AttachmentSlotsPanel.Show(attachmentShelf)", menu)
         for i in range(14):
             x, y, w, h = self.bounds(f"Metric{i}")
             self.assertLessEqual(x + w, 1.001)
@@ -130,7 +134,7 @@ class CatalogDensity(unittest.TestCase):
             self.assertGreater(w * root_w * 1280, 40, name)
             self.assertGreater(h * root_h * 720, 30, name)
         self.assert_separate("CartContents", "CartSummary", *actions)
-        self.assert_separate("CartRemove", "CartQuantity", "CartAdd", "Buy", "Sell")
+        self.assert_separate("CartRemove", "CartQuantity", "CartAdd", "CartMax", "CartStage", "Buy", "Sell", "SellAll")
         _, _, panel_w, panel_h = self.bounds("DetailPanel")
         for name in ("CartRemove", "CartAdd"):
             _, _, w, h = self.bounds(name)
@@ -141,7 +145,7 @@ class CatalogDensity(unittest.TestCase):
         self.assert_separate("InventoryValue", "InventorySelection", "SelectLoot", "SellBulk")
 
     def test_visual_assets_keep_alpha_and_nonwhite_card_hover(self):
-        self.assertEqual(len(re.findall(r"ButtonWidgetClass Card\d+[^\n]+style DDMCard", LAYOUT)), 15)
+        self.assertEqual(len(re.findall(r"ButtonWidgetClass Card\d+[^\n]+style DDMCard", LAYOUT)), 24)
         self.assertRegex(LAYOUT, r'ImageWidgetClass CartGlyph[^\n]+mode blend "src alpha" 1')
         styles = ET.parse(ROOT / "gui/ddm_market.styles")
         card = styles.find("./Widget[@Name='ButtonWidget']/Style[@Name='DDMCard']")

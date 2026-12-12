@@ -80,6 +80,11 @@ class DDMMenu extends UIScriptedMenu {
 	protected ref map<string, ref DDMRow> m_CartRows = new map<string, ref DDMRow>();
 	protected bool m_CheckoutPending;
 	protected ButtonWidget m_CartAdd;
+	protected ButtonWidget m_CartMax;
+	protected ButtonWidget m_StatsToggle;
+	protected TextWidget m_StatsCaption;
+	protected TextWidget m_TradeSummary;
+	protected bool m_ShowStats;
 	protected ButtonWidget m_CartClear;
 	protected ButtonWidget m_CartCheckout;
 	protected EditBoxWidget m_Search;
@@ -164,6 +169,10 @@ class DDMMenu extends UIScriptedMenu {
 			string loadError;
 			if (!JsonFileLoader<DDMFavorites>.LoadFile(FAVORITES_FILE, m_Favorites, loadError) || !m_Favorites || !m_Favorites.Classes || m_Favorites.Classes.Count() > DDMProtocol.MAX_PRODUCTS) m_Favorites = new DDMFavorites();
 		}
+		m_CartMax = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartMax"));
+		m_StatsToggle = ButtonWidget.Cast(layoutRoot.FindAnyWidget("StatsToggle"));
+		m_StatsCaption = TextWidget.Cast(layoutRoot.FindAnyWidget("StatsCaption"));
+		m_TradeSummary = TextWidget.Cast(layoutRoot.FindAnyWidget("TradeSummary"));
 		m_CartAdd = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartAdd"));
 		m_CartClear = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartClear"));
 		m_CartCheckout = ButtonWidget.Cast(layoutRoot.FindAnyWidget("CartCheckout"));
@@ -209,6 +218,7 @@ class DDMMenu extends UIScriptedMenu {
 		m_Icons.Tip(layoutRoot.FindAnyWidget("Refresh"), "Refresh market");
 		m_Icons.Tip(m_SelectLoot, "Select loot for sale");
 		m_Icons.Tip(m_SellBulk, "Sell selected loot");
+		m_Icons.Tip(m_CartMax, "Maximum affordable quantity for a direct purchase");
 		m_Icons.Tip(m_CartAdd, "Increase purchase quantity; scroll here to adjust");
 		m_Icons.Tip(m_CartRemove, "Decrease purchase quantity; scroll here to adjust");
 		m_Icons.Tip(m_CartClear, "Empty basket");
@@ -562,6 +572,14 @@ class DDMMenu extends UIScriptedMenu {
 		if (HasBundleParts(row)) return CalculateBundlePrice(row);
 		return LineTotal(row, PurchaseQty(row));
 	}
+	protected int AffordableQuantity(DDMRow row) {
+		if (!HasConfirmedQuote() || !m_Snapshot.AllowBuy || !row || !row.CanBuy || row.Stock < 1 || HasBundleParts(row)) return 0;
+		for (int n = QtyLimit(row); n > 0; n--) {
+			int cost = LineTotal(row, n);
+			if (cost > 0 && cost <= m_Snapshot.Balance) return n;
+		}
+		return 0;
+	}
 	protected void StepPurchase(int delta) {
 		DDMRow row = Selected();
 		if (!row || m_Waiting || !HasConfirmedQuote() || !m_Snapshot.AllowBuy || !row.CanBuy) return;
@@ -672,6 +690,10 @@ class DDMMenu extends UIScriptedMenu {
 			}
 		}
 		if (m_CartRemove) m_CartRemove.Enable(active && row && row.CanBuy && qty > 1);
+		if (m_CartMax) {
+			int affordable = AffordableQuantity(row);
+			m_CartMax.Enable(affordable > 0 && affordable != qty);
+		}
 		m_CartAdd.Enable(active && row && row.CanBuy && qty < QtyLimit(row));
 		m_CartClear.Enable(!m_Waiting && m_Cart.Count() > 0);
 		bool currentBasket = active && CartOnCurrentQuote();
@@ -716,6 +738,21 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	protected void ApplyTabs() {
 		bool trade = m_Tab != 0 && m_Tab != 3;
+		// Keep the three catalog shortcuts accessible on the full-width bulletin.
+		if (trade) {
+			m_Tabs[1].SetPos(0.015, 0.226);
+			m_Tabs[2].SetPos(0.015, 0.166);
+			m_Tabs[4].SetPos(0.015, 0.106);
+		} else {
+			m_Tabs[1].SetPos(0.303, 0.028);
+			m_Tabs[2].SetPos(0.396, 0.028);
+			m_Tabs[4].SetPos(0.489, 0.028);
+		}
+		float shortcutWidth = 0.113;
+		if (!trade) shortcutWidth = 0.089;
+		m_Tabs[1].SetSize(shortcutWidth, 0.054);
+		m_Tabs[2].SetSize(shortcutWidth, 0.054);
+		m_Tabs[4].SetSize(shortcutWidth, 0.054);
 		layoutRoot.FindAnyWidget("TradePanel").Show(trade);
 		layoutRoot.FindAnyWidget("BulletinPanel").Show(!trade);
 		layoutRoot.FindAnyWidget("BasketPanel").Show(trade && m_Tab != 2);
@@ -999,6 +1036,8 @@ class DDMMenu extends UIScriptedMenu {
 			if (m_Loot.Find(product.ClassName) != -1) price += "  +";
 			TextWidget titleWidget = TextWidget.Cast(card.FindAnyWidget("CardTitle" + k.ToString()));
 			titleWidget.SetText(product.Label);
+			if (m_Tab != 2 && product.Stock <= 0) titleWidget.SetColor(DDMTheme.SECONDARY_TEXT);
+			else titleWidget.SetColor(DDMTheme.PRIMARY_TEXT);
 			TextWidget priceWidget = TextWidget.Cast(card.FindAnyWidget("CardPrice" + k.ToString()));
 			priceWidget.SetText(price);
 			if (price == "Unavailable") priceWidget.SetColor(DDMTheme.SECONDARY_TEXT);
@@ -1028,6 +1067,7 @@ class DDMMenu extends UIScriptedMenu {
 			if (m_Waiting) emptyText = "Loading catalog...";
 		}
 		else if (m_Snapshot.Token == 0) emptyText = "Outside the market area";
+		else if (m_LocalFilterActive || (m_Waiting && m_Filter != "")) emptyText = "Searching...";
 		else if (m_Tab == 2 && m_Waiting) emptyText = "Checking your inventory...";
 		else if (m_Tab == 2) {
 			emptyText = "No tradable items match";
@@ -1077,31 +1117,46 @@ class DDMMenu extends UIScriptedMenu {
 		m_SellAllEstimate.SetText("");
 		m_SellAll.Enable(CanSellSelectedBatch(row));
 		if (!row) { m_SellAllHint.SetText("Select an item to check your inventory."); return; }
-		m_DetailOwned.SetText("In inventory: " + row.Owned.ToString());
+		m_DetailOwned.SetText("Owned: " + row.Owned.ToString());
 		if (m_Waiting || !HasConfirmedQuote()) { m_SellAllHint.SetText("Waiting for an updated trader quote."); return; }
 		if (!m_Snapshot.SmartInventory || !m_Snapshot.AllowSell || !row.CanSell) { m_SellAllHint.SetText("Bulk sale is unavailable here."); return; }
+		// The server reports zero sellable items when the trader is full.
+		if (row.Stock >= row.TradeCapacity) { m_SellAllHint.SetText("Trader stock is full."); return; }
 		if (row.Sellable < 1) { m_SellAllHint.SetText("No eligible copies in cargo."); return; }
-		if (row.SellAllCount < 1) {
-			if (row.Stock >= row.TradeCapacity) m_SellAllHint.SetText("Trader stock is full.");
-			else m_SellAllHint.SetText("No units fit current trade limits.");
+		string eligible = "Eligible: " + row.Sellable.ToString();
+		if (row.SellAllCount < 1 || row.SellAllTotal < 1) {
+			m_SellAllHint.SetText(eligible + " | Trade limit reached");
 			return;
 		}
 		m_SellAllLabel.SetText("Sell all  x" + row.SellAllCount.ToString());
-		m_SellAllEstimate.SetText("Est. " + row.SellAllTotal.ToString() + " CR");
+		m_SellAllEstimate.SetText(row.SellAllTotal.ToString() + " CR");
 		if (row.SellAllCount < row.Sellable) {
-			if (row.TradeCapacity - row.Stock < row.Sellable)
-				m_SellAllHint.SetText(string.Format("Stock can take %1 of %2 eligible.", row.SellAllCount, row.Sellable));
+			if (row.SellAllCount == row.TradeCapacity - row.Stock)
+				m_SellAllHint.SetText(eligible + " | Stock limit");
+			else if (row.SellAllCount == DDMProtocol.MAX_SELL_ALL)
+				m_SellAllHint.SetText(eligible + " | Batch limit");
 			else
-				m_SellAllHint.SetText(string.Format("This sale can include %1 of %2 eligible.", row.SellAllCount, row.Sellable));
-		} else if (row.Owned > row.Sellable) m_SellAllHint.SetText("Protected or non-cargo items are excluded.");
-		else m_SellAllHint.SetText("Sold from cargo at current trader prices.");
+				m_SellAllHint.SetText(eligible + " | Trade limit");
+		} else if (row.Owned > row.Sellable) {
+			m_SellAllHint.SetText(string.Format("%1 | Excluded: %2", eligible, row.Owned - row.Sellable));
+		} else m_SellAllHint.SetText(eligible);
 	}
 	protected void ApplyDetail() {
 		if (!m_Detail || !m_Buy || !m_Sell) return;
 		DDMRow r = Selected();
 		bool hasSelection = r != null;
-		if (m_DetailSpecs) m_DetailSpecs.Show(hasSelection);
-		if (m_Favorite) m_Favorite.Show(hasSelection);
+		if (m_DetailSpecs) m_DetailSpecs.Show(hasSelection && m_ShowStats);
+		if (m_CartMax) m_CartMax.Show(hasSelection);
+		if (m_StatsToggle) m_StatsToggle.Show(hasSelection);
+		if (m_StatsCaption) {
+			if (m_ShowStats) m_StatsCaption.SetText("Back to preview");
+			else m_StatsCaption.SetText("Item details");
+		}
+		if (m_TradeSummary) {
+			m_TradeSummary.Show(hasSelection && !m_ShowStats);
+			if (r) m_TradeSummary.SetText(string.Format("Stock: %1    |    Eligible: %2", r.Stock, r.Sellable));
+		}
+		if (m_Favorite) m_Favorite.Show(hasSelection && m_Snapshot && m_Snapshot.Favorites);
 		if (m_CartQuantity) m_CartQuantity.Show(hasSelection);
 		if (m_CartAdd) m_CartAdd.Show(hasSelection);
 		if (m_CartRemove) m_CartRemove.Show(hasSelection);
@@ -1110,8 +1165,6 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_Sell) m_Sell.Show(hasSelection);
 		if (m_SellAll) m_SellAll.Show(hasSelection);
 		if (m_SellAllHint) m_SellAllHint.Show(hasSelection);
-		Widget quantityCaption = layoutRoot.FindAnyWidget("QuantityCaption");
-		if (quantityCaption) quantityCaption.Show(hasSelection);
 
 		RenderSellAll(r);
 		if (m_DetailCategory) {
@@ -1126,20 +1179,12 @@ class DDMMenu extends UIScriptedMenu {
 			m_AttachmentClass = r.ClassName;
 		}
 		m_Detail.SetText(r.Label);
-		bool attachmentShelf = m_ShowAttachments && GetGame().IsKindOf(r.ClassName, "Weapon_Base");
+		bool attachmentShelf = !m_ShowStats && m_ShowAttachments && GetGame().IsKindOf(r.ClassName, "Weapon_Base");
 		if (m_Preview) {
-			float previewHeight = 0.315;
+			float previewHeight = 0.38;
+			if (m_ShowStats) previewHeight = 0.16;
 			if (attachmentShelf) previewHeight = 0.203;
 			m_Preview.SetSize(0.825, previewHeight);
-		}
-		if (m_DetailSpecs) {
-			if (attachmentShelf) {
-				m_DetailSpecs.SetPos(0.039, 0.478);
-				m_DetailSpecs.SetSize(0.919, 0.193);
-			} else {
-				m_DetailSpecs.SetPos(0.039, 0.407);
-				m_DetailSpecs.SetSize(0.919, 0.264);
-			}
 		}
 		m_Icons.Tip(m_Detail, r.Label + " / " + r.Category);
 		if (m_History) {
@@ -1165,16 +1210,15 @@ class DDMMenu extends UIScriptedMenu {
 			m_AttachmentsToggle.Show(GetGame().IsKindOf(r.ClassName, "Weapon_Base"));
 			if (GetGame().IsKindOf(r.ClassName, "Weapon_Base")) {
 				m_AttachmentsToggle.Enable(!m_Waiting);
-				Mark(m_AttachmentsToggle, m_ShowAttachments);
+				Mark(m_AttachmentsToggle, !m_ShowStats && m_ShowAttachments);
 				string attTip = "Show weapon attachments";
-				if (m_ShowAttachments) attTip = "Hide weapon attachments";
+				if (attachmentShelf) attTip = "Hide weapon attachments";
 				m_Icons.Tip(m_AttachmentsToggle, attTip);
 			}
 		}
 		if (m_AttachmentSlotsPanel) {
-			bool isWeapon = GetGame().IsKindOf(r.ClassName, "Weapon_Base");
-			m_AttachmentSlotsPanel.Show(isWeapon && m_ShowAttachments);
-			if (isWeapon && m_ShowAttachments) {
+			m_AttachmentSlotsPanel.Show(attachmentShelf);
+			if (attachmentShelf) {
 				PopulateAttachmentSlots(r.ClassName);
 			}
 		}
@@ -1334,6 +1378,20 @@ class DDMMenu extends UIScriptedMenu {
 		}
 		if (name == "CartClear" && !m_Waiting) { m_Cart.Clear(); m_CartRows.Clear(); MarkCartDirty(); return true; }
 		if (name == "CartRemove") { StepPurchase(-1); return true; }
+		if (name == "CartMax") {
+			int maximum = AffordableQuantity(Selected());
+			if (maximum > 0) {
+				m_PurchaseQty = maximum;
+				MarkCartDirty();
+				MarkDetailDirty();
+			}
+			return true;
+		}
+		if (name == "StatsToggle") {
+			m_ShowStats = !m_ShowStats;
+			MarkDetailDirty();
+			return true;
+		}
 		if (name == "CartAdd") { StepPurchase(1); return true; }
 		ButtonWidget hitLine = ButtonWidget.Cast(w);
 		int basketLine = -1;
@@ -1367,6 +1425,12 @@ class DDMMenu extends UIScriptedMenu {
 				if (name == "SortValue") chosenSort = 2;
 				if (m_SortMode != chosenSort) {
 					m_SortMode = chosenSort;
+					TextWidget sortCaption = TextWidget.Cast(layoutRoot.FindAnyWidget("SortCaption"));
+					if (sortCaption) {
+						if (chosenSort == 1) sortCaption.SetText("Demand");
+						else if (chosenSort == 2) sortCaption.SetText("Value / slot");
+						else sortCaption.SetText("Price");
+					}
 					if (chosenSort == 0) m_Icons.Tip(m_Sort, "Sort: lowest price first");
 					if (chosenSort == 1) m_Icons.Tip(m_Sort, "Sort: highest demand first");
 					if (chosenSort == 2) m_Icons.Tip(m_Sort, "Sort: best sale value per cell");
@@ -1408,8 +1472,10 @@ class DDMMenu extends UIScriptedMenu {
 			return true;
 		}
 		if (name == "AttachmentsToggle" && !m_Waiting && m_Snapshot) {
-			m_ShowAttachments = !m_ShowAttachments;
-			Mark(m_AttachmentsToggle, m_ShowAttachments);
+			if (m_ShowStats) m_ShowAttachments = true;
+			else m_ShowAttachments = !m_ShowAttachments;
+			m_ShowStats = false;
+			Mark(m_AttachmentsToggle, !m_ShowStats && m_ShowAttachments);
 			string attTipClick = "Show weapon attachments";
 			if (m_ShowAttachments) attTipClick = "Hide weapon attachments";
 			m_Icons.Tip(m_AttachmentsToggle, attTipClick);
