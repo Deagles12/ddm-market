@@ -1359,13 +1359,13 @@ class DDMServer {
   protected bool FlushWrites() {
     m_FlushScheduled = false;
     // Finish/Cancel flush synchronously after clearing the pending owner.
-    if (HasAnyPendingTrade()) return false;
+    if (!m_Ready || HasAnyPendingTrade()) return false;
     if (!m_DirtyHot && !m_DirtyCold) return true;
     m_Metrics.WriteQueueDepth++;
     
     bool success = true;
     if (m_DirtyHot && !SaveHot()) success = false;
-    if (m_DirtyCold && !SaveCold()) success = false;
+    if (success && m_Ready && m_DirtyCold && !SaveCold()) success = false;
     
     m_Metrics.WriteQueueDepth--;
     m_Metrics.LastSaveTime = GetGame().GetTime();
@@ -1373,13 +1373,13 @@ class DDMServer {
     
     if (!success) {
       m_Metrics.FailedWrites++;
-      ScheduleFlush();
+      m_Ready = false;
     }
     return success;
   }
 
   protected void ScheduleFlush() {
-    if (m_FlushScheduled) return;
+    if (!m_Ready || m_FlushScheduled) return;
     m_FlushScheduled = true;
     GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(FlushWrites, FLUSH_INTERVAL_MS, false);
   }

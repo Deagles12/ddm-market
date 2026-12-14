@@ -52,3 +52,11 @@ class SettlementContracts(unittest.TestCase):
         self.assertLess(bulk.index("price > DDMProtocol.MAX_MONEY - account.Balance - total"), bulk.index("total += price"))
         flush = SERVER.split("protected bool FlushWrites()")[1].split("protected void ScheduleFlush()")[0]
         self.assertLess(flush.index("HasAnyPendingTrade()"), flush.index("SaveHot()"))
+
+    def test_failed_flush_stops_before_cold_and_never_retries_when_locked(self):
+        flush, schedule = SERVER.split("protected bool FlushWrites()")[1].split("protected void ScheduleFlush()")
+        self.assertLess(flush.index("if (!m_Ready"), flush.index("SaveHot()"))
+        self.assertIn("if (success && m_Ready && m_DirtyCold && !SaveCold())", flush)
+        self.assertNotIn("ScheduleFlush();", flush)
+        self.assertIn("m_Metrics.FailedWrites++", flush)
+        self.assertLess(schedule.index("if (!m_Ready"), schedule.index("CallLater(FlushWrites"))
