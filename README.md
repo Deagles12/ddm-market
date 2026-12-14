@@ -1,4 +1,10 @@
-# DDM Market — тестова збірка
+# DDM Market
+
+**Standalone dynamic trading and economy mod for DayZ (Enforce Script).** No CF or Expansion dependency is required by the mod itself. Features include dynamic pricing, stock management, trader configuration, transaction recovery, inventory-aware selling, community orders and an in-game editor.
+
+**Development preview / source code only.** The project still requires exact-source compilation and dedicated-server runtime QA before production deployment. Back up player storage and the market profile before testing migrations. See [runtime checklist](tests/RUNTIME_CHECKLIST.md), [changelog](CHANGELOG.md) and [editor documentation](MARKET_EDITOR.md).
+
+## Документація українською
 
 Незалежний торговий мод для DayZ, Enforce Script, без CF / Expansion. Вихідний код, не готовий PBO. Не встановлювати на production-сервер до exact-source compile та runtime QA.
 
