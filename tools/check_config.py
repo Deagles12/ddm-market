@@ -7,11 +7,11 @@ def validate(c):
     def check(ok,msg):
         if not ok: errors.append(msg)
     def integer(v,lo,hi): return type(v) is int and lo<=v<=hi
-    def number(v,lo,hi): return type(v) in (int,float) and math.isfinite(v) and lo<=v<=hi
+    def number(v,lo,hi): return type(v) in (int,float) and lo<=v<=hi and math.isfinite(v)
     def label(v,n): return isinstance(v,str) and 0<len(v)<=n
     def pos(v): return isinstance(v,list) and len(v)==3 and all(number(x,-1e7,1e7) for x in v) and any(v)
     if not isinstance(c,dict): return ['Root must be an object']
-    check(c.get('Version') in (1,2,3,4,5,6),'Version must be 1, 2, 3, 4, 5 or 6')
+    check(integer(c.get('Version'),1,6),'Version must be 1, 2, 3, 4, 5 or 6')
     check(type(c.get('Enabled')) is bool,'Enabled must be boolean')
     check(integer(c.get('StartingBalance'),0,10_000_000),'Invalid StartingBalance')
     check(type(c.get('Favorites',True)) is bool,'Favorites must be boolean')
@@ -47,6 +47,8 @@ def validate(c):
     for i,z in enumerate(zones):
         check(isinstance(z,dict) and label(z.get('Name'),80) and pos(z.get('Position')) and number(z.get('Radius'),1,30),f'Invalid zone {i}')
         if not isinstance(z,dict): continue
+        check(integer(z.get('CapacityOverride',0),0,10000),f'Invalid CapacityOverride in zone {i}')
+        check(integer(z.get('InitialStockOverride',-1),-1,10000),f'Invalid InitialStockOverride in zone {i}')
         name=z.get('Name')
         if isinstance(name,str):
             check(name.casefold() not in zone_names,f'Duplicate zone {name}'); zone_names.add(name.casefold())
@@ -66,9 +68,16 @@ def validate(c):
         else:
             normalized=[x.casefold() for x in cats];check(len(set(normalized))==len(normalized),f'Duplicate categories in zone {i}');allowed_categories.extend(normalized)
     if c.get('Enabled') and not zones: check(pos(c.get('Position')),'Enabled requires a position or zones')
+    # Mirror DDMProduct.BuyFloor/BuyCeiling. Static DDMPrice.At is
+    # 75% at full capacity and 125% at zero; dynamic defaults differ.
+    low, high = 75, 125
+    if c.get('DynamicDemand') is True and isinstance(settings, dict):
+        low = settings.get('MinPercent', 75)
+        high = settings.get('MaxPercent', 175)
+    valid_range = integer(low,10,100) and integer(high,100,200)
     products=c.get('Products'); seen=set()
     if not isinstance(products,list): return errors+['Products must be an array']
-    check(1<=len(products)<=10000,'Catalog must contain 1–10000 items')
+    check(1<=len(products)<=10000,'Catalog must contain 1РІР‚вЂњ10000 items')
     for i,p in enumerate(products):
         if not isinstance(p,dict): errors.append(f'Product {i} must be an object'); continue
         cls=p.get('ClassName'); cap=p.get('Capacity'); stock=p.get('InitialStock'); cat=p.get('Category','General')
@@ -76,8 +85,13 @@ def validate(c):
         if isinstance(cls,str):
             check(cls.casefold() not in seen,f'Duplicate class {cls}'); seen.add(cls.casefold())
         floor=p.get('MinBuy',0); ceiling=p.get('MaxBuy',0)
-        check(integer(floor,0,200000) and floor!=1 and integer(ceiling,0,200000)
-              and (not floor or not ceiling or floor<=ceiling),f'Invalid price bounds for {cls}')
+        base = p.get('BaseBuy')
+        valid_bounds = integer(floor,0,200000) and floor!=1 and integer(ceiling,0,200000)
+        if valid_bounds and valid_range and integer(base,10,100000):
+            effective_floor = floor or base * low // 100
+            effective_ceiling = ceiling or base * high // 100
+            valid_bounds = 2 <= effective_floor <= effective_ceiling
+        check(valid_bounds,f'Invalid price bounds for {cls}')
         check(integer(p.get('SellPercent',0),0,95),f'Invalid sell percentage for {cls}')
         check(integer(p.get('BaseBuy'),10,100000) and integer(cap,1,10000) and type(stock) is int and type(cap) is int and 0<=stock<=cap,f'Invalid prices/stock for {cls}')
     available={p.get("Category","General").casefold() for p in products if isinstance(p,dict) and isinstance(p.get("Category","General"),str)}

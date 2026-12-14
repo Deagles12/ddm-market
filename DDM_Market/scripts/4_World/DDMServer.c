@@ -1,14 +1,4 @@
 class DDMBulletinCache { int Revision; ref array<string> Lines = new array<string>(); };
-class DDMSearchIndexState {
-  ref map<string, ref array<string>> ByClassName = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByToken = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByCategory = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByZoneAllowed = new map<string, ref array<string>>();
-  ref map<string, ref DDMSearchKey> Keys = new map<string, ref DDMSearchKey>();
-  int Revision = 0;
-  void DDMSearchIndexState() { }
-};
-
 class DDMVerifyLedger { int Version; int Revision; };
 
 // On-disk readers must not inherit the write-model defaults for missing keys.
@@ -61,8 +51,6 @@ class DDMServer {
   protected ref map<int, ref map<string, ref DDMZoneStock>> m_ZoneStocks = new map<int, ref map<string, ref DDMZoneStock>>();
   protected ref map<string, ref DDMPendingTrade> m_PendingTrades = new map<string, ref DDMPendingTrade>();
   protected ref map<string, ref DDMIdempotencyKey> m_IdempotencyKeys = new map<string, ref DDMIdempotencyKey>();
-  protected ref DDMSearchIndexState m_SearchIndex = new DDMSearchIndexState();
-  protected ref DDMSearchCache m_SearchCache = new DDMSearchCache();
   protected static ref DDMServer s_Instance;
   protected ref DDMConfig m_Config;
   protected ref DDMLedger m_State;
@@ -70,7 +58,9 @@ class DDMServer {
   protected ref DDMLedgerCold m_StateCold;
   protected ref DDMPersistenceMetrics m_Metrics = new DDMPersistenceMetrics();
   protected bool m_Ready;
+  protected int m_LedgerZoneCount;
   protected int m_Token;
+  protected int m_LastRequestSweep;
   protected int m_CategoriesRev;
   protected int m_BulletinRev;
   protected int m_OrdersRev;
@@ -174,7 +164,17 @@ class DDMServer {
   }
 
   protected void MarkIdempotent(string key) {
-    DDMIdempotencyKey k = new DDMIdempotencyKey(key, 1, GetGame().GetTime() + IDEMPOTENCY_TTL);
+    int now = GetGame().GetTime();
+    // Snapshot keys first: never mutate a map while enumerating it.
+    if (now - m_LastRequestSweep >= 60000) {
+      m_LastRequestSweep = now;
+      array<string> expiredKeys = new array<string>();
+      foreach (string priorKey, DDMIdempotencyKey prior: m_IdempotencyKeys) {
+        if (!prior || prior.Expires <= now) expiredKeys.Insert(priorKey);
+      }
+      foreach (string expiredKey: expiredKeys) m_IdempotencyKeys.Remove(expiredKey);
+    }
+    DDMIdempotencyKey k = new DDMIdempotencyKey(key, 1, now + IDEMPOTENCY_TTL);
     m_IdempotencyKeys.Set(key, k);
   }
 
@@ -214,31 +214,32 @@ class DDMServer {
     if (m_State && m_State.Pending == playerId) m_State.Pending = "";
   }
 
-  protected PlayerBase GetPlayerByIdentity(string playerId) {
-    array<Man> players = new array<Man>();
-    GetGame().GetPlayers(players);
-    foreach (Man man: players) {
-      PlayerBase pb = PlayerBase.Cast(man);
-      if (pb && pb.GetIdentity() && pb.GetIdentity().GetId() == playerId) return pb;
+  // Preserve config order and exact totals without retaining all matching classes.
+  protected int CollectEditorPage(int zone, string filter, string category, bool activeOnly, int first, array<ref DDMProduct> pageItems) {
+    pageItems.Clear();
+    if (!activeOnly && filter == "" && category == "" && first >= 0) {
+      int count = m_Config.Products.Count();
+      for (int i = first; i < count && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE; i++) {
+        pageItems.Insert(m_Config.Products[i]);
+      }
+      return count;
     }
-    return null;
-  }
-
-  protected array<string> GetCandidateProducts(int zone, string filter, string category, bool activeOnly, array<string> onlyClasses) {
-    array<string> result = new array<string>();
+    int total = 0;
     foreach (DDMProduct p: m_Config.Products) {
-      if (onlyClasses && onlyClasses.Find(p.ClassName) == -1) continue;
-      if (activeOnly && !EditorAllows(zone, p.ClassName, 0)) continue;
-      string cat = p.Category;
-      cat.ToLower();
-      if (category != "" && category != cat) continue;
+      if (category != "") {
+        string group = p.Category;
+        group.ToLower();
+        if (category != group) continue;
+      }
       if (filter != "") {
         string key = m_SearchKeys.Get(p.ClassName);
         if (key.IndexOf(filter) == -1) continue;
       }
-      result.Insert(p.ClassName);
+      if (activeOnly && !EditorAllows(zone, p.ClassName, 0)) continue;
+      if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(p);
+      total++;
     }
-    return result;
+    return total;
   }
 
   void Init() {
@@ -252,7 +253,30 @@ class DDMServer {
       if (!JsonFileLoader<DDMConfig>.SaveFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
     } else if (!JsonFileLoader<DDMConfig>.LoadFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
     if (m_Config && (m_Config.Version == 1 || m_Config.Version == 2 || m_Config.Version == 3 || m_Config.Version == 4 || m_Config.Version == 5)) { m_Config.Version = 6; if (!m_Config.ProtectedClasses) m_Config.ProtectedClasses = new array<string>(); Print("[DDM] Legacy config accepted in memory; see migration guide"); }
+    if (!m_Config || !m_Config.Zones || m_Config.Zones.Count() > 64) { Print("[DDM] Invalid market configuration"); return; }
     if (!EditorLoadInputs()) { Print("[DDM] Catalog override is invalid; market locked"); return; }
+    // Validate the effective catalog (including Items.json) before LoadLedger
+    // can seed stock or write a new split ledger. No price math before bounds.
+    if (!ValidDemandConfig()) { Print("[DDM] Invalid demand settings"); return; }
+    if (!m_Config.Products || m_Config.Products.Count() < 1 || m_Config.Products.Count() > DDMProtocol.MAX_PRODUCTS) { Print("[DDM] Invalid catalog size"); return; }
+    foreach (DDMZone configuredZone: m_Config.Zones) {
+      if (!configuredZone || configuredZone.CapacityOverride < 0 || configuredZone.CapacityOverride > 10000 || configuredZone.InitialStockOverride < -1 || configuredZone.InitialStockOverride > 10000) { Print("[DDM] Invalid zone stock settings"); return; }
+    }
+    map<string, bool> configuredClasses = new map<string, bool>();
+    foreach (DDMProduct configured: m_Config.Products) {
+      if (!configured) { Print("[DDM] Missing catalog entry"); return; }
+      string configuredKey = configured.ClassName;
+      configuredKey.TrimInPlace();
+      if (configuredKey == "" || configuredKey != configured.ClassName) { Print("[DDM] Invalid catalog class name"); return; }
+      configuredKey.ToLower();
+      if (configuredClasses.Contains(configuredKey)) { Print("[DDM] Duplicate catalog class"); return; }
+      configuredClasses.Insert(configuredKey, true);
+      if (configured.Capacity < 1 || configured.Capacity > 10000 || configured.InitialStock < 0 || configured.InitialStock > configured.Capacity) { Print("[DDM] Invalid stock for " + configured.ClassName); return; }
+      if (configured.BaseBuy < 10 || configured.BaseBuy > 100000 || configured.SellPercent < 0 || configured.SellPercent > 95) { Print("[DDM] Invalid price settings for " + configured.ClassName); return; }
+      if (configured.MinBuy < 0 || configured.MinBuy > DDMProtocol.MAX_PRICE || configured.MaxBuy < 0 || configured.MaxBuy > DDMProtocol.MAX_PRICE) { Print("[DDM] Invalid price limits for " + configured.ClassName); return; }
+      if (m_Config.DynamicDemand) configured.Pricing = m_Config.Demand;
+      if (configured.BuyFloor() < 2 || configured.BuyFloor() > configured.BuyCeiling()) { Print("[DDM] Invalid price bounds for " + configured.ClassName); return; }
+    }
     if (!m_Config.Enabled && (!m_EditorAdmins || !m_EditorAdmins.SteamIDs || m_EditorAdmins.SteamIDs.Count() == 0)) { Print("[DDM] Configure a market zone or add an editor administrator"); return; }
     
     if (FileExist(JOURNAL) || FileExist(JOURNAL_STAGE)) { Print("[DDM] Pending trade requires manual reconciliation; market locked"); return; }
@@ -262,6 +286,9 @@ class DDMServer {
     m_StateHot = new DDMLedgerHot();
     m_StateCold = new DDMLedgerCold();
     
+    // Runtime editor traders are registered later and do not add ledger rows.
+    if (!m_Config.Products || !m_Config.Zones) return;
+    m_LedgerZoneCount = Math.Max(1, m_Config.Zones.Count());
     if (!LoadLedger()) { Print("[DDM] Ledger load failed; market locked"); return; }
     
     if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>();
@@ -281,8 +308,6 @@ class DDMServer {
       m_Products.Insert(p.ClassName, p);
       p.Slots = 1;
       p.ReserveSpread = m_Config.DynamicDemand || m_Config.CommunityOrders;
-      if (m_Config.DynamicDemand) p.Pricing = m_Config.Demand;
-      if (p.BuyFloor() < 2 || p.BuyFloor() > p.BuyCeiling()) { Print("[DDM] Invalid price bounds for " + p.ClassName); return; }
       p.PriceHistory = new array<ref DDMPricePoint>();
       string key = p.Label + " " + p.ClassName + " " + p.Category;
       key.ToLower();
@@ -350,7 +375,10 @@ class DDMServer {
       player.DDMFilter = filter;
       player.DDMFilter.ToLower();
       player.DDMCategory = category;
-      Reply(player, a, "");
+      // Preserve legacy refresh behavior and the existing snapshot layout.
+      string readStatus = "";
+      if (token < 0) readStatus = "DDM:R" + token.ToString();
+      Reply(player, a, readStatus);
       return;
     }
     if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE && op != DDMProtocol.SELL_ALL) return;
@@ -416,12 +444,14 @@ class DDMServer {
 		if (player.DDMQuoteToken > 0) {
 			balance = a.Balance;
 			foreach (DDMProduct product: m_Config.Products) {
-				string search = m_SearchKeys.Get(product.ClassName);
 				if (!AllowsProduct(zone, product)) continue;
 				player.DDMQuotedClasses.Insert(product.ClassName);
 				if (m_ReplyCategories.Count() < DDMProtocol.MAX_CATEGORIES && m_ReplyCategories.Find(product.Category) == -1) m_ReplyCategories.Insert(product.Category);
 				if (player.DDMCategory != "" && player.DDMCategory != product.Category) continue;
-				if (player.DDMFilter != "" && search.IndexOf(player.DDMFilter) == -1) continue;
+				if (player.DDMFilter != "") {
+					string search = m_SearchKeys.Get(product.ClassName);
+					if (search.IndexOf(player.DDMFilter) == -1) continue;
+				}
 				if (player.DDMInventoryOnly && !m_ReplyInventoryByClass.Contains(product.ClassName)) continue;
 				int score = ProductSortScore(product, player.DDMSort);
 				m_ReplyOrdering.Insert(score * DDMProtocol.MAX_PRODUCTS + m_ReplyMatches.Count());
@@ -510,6 +540,7 @@ class DDMServer {
       int stock = GetZoneStock(zone, p);
       if (count >= stock) { Reply(player, a, "Basket exceeds stock."); return; }
       int price = EditorBuyPrice(zone, p, stock - count);
+      if (price < 1 || price > a.Balance - total) { Reply(player, a, "Invalid or unaffordable basket."); return; }
       planned.Set(cls, count + 1); prices.Insert(price); total += price;
       entry += " | " + cls + ":" + price.ToString();
     }
@@ -689,6 +720,7 @@ class DDMServer {
       if (!candidate || nextStock > EditorCapacity(zone, product)) { Reply(player, account, "Selected loot changed or cannot be sold safely."); return; }
       int price = EditorSellPrice(zone, product, nextStock);
       if (price < 1) { Reply(player, account, "No sale value."); return; }
+      if (price > DDMProtocol.MAX_MONEY - account.Balance - total) { Reply(player, account, "Wallet limit; reduce selected items."); return; }
       planned.Set(cls, planned.Get(cls) + 1); total += price; selected.Insert(candidate); prices.Insert(price);
     }
     if (total <= 0) { Reply(player, account, "Nothing to sell."); return; }
@@ -742,6 +774,15 @@ class DDMServer {
 
   protected void StartBulkSale(PlayerBase player, DDMAccount account, int zone, array<ItemBase> selected, array<string> classes, array<int> prices) {
     if (!selected || !classes || !prices || selected.Count() < 1 || selected.Count() > DDMProtocol.MAX_SELL_ALL || selected.Count() != classes.Count() || selected.Count() != prices.Count()) { Reply(player, account, "Invalid sale plan."); return; }
+    int walletRoom = DDMProtocol.MAX_MONEY - account.Balance;
+    for (int saleIndex = 0; saleIndex < selected.Count(); saleIndex++) {
+      ItemBase planned = selected[saleIndex];
+      if (!planned || selected.Find(planned) != saleIndex || planned.GetType() != classes[saleIndex] || prices[saleIndex] < 1 || prices[saleIndex] > walletRoom) {
+        Reply(player, account, "Sale plan changed. Refresh the quote.");
+        return;
+      }
+      walletRoom -= prices[saleIndex];
+    }
     string entryText = "BULK SELL | " + account.Id + " | " + selected.Count().ToString(); if (!BeginEntry(entryText, account.Id)) { Reply(player, null, "Storage error."); return; }
     m_BulkItems = selected;
     m_BulkClasses = classes;
@@ -801,7 +842,7 @@ class DDMServer {
     if (sort == 2) {
       int stock = 0;
       if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-        foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+        for (int zoneIndex = 0; zoneIndex < m_Config.Zones.Count(); zoneIndex++) stock += GetZoneStock(zoneIndex, product);
       } else stock = product.Stock;
       if (stock >= product.Capacity) return DDMProtocol.MAX_PRICE;
       return DDMProtocol.MAX_PRICE - product.SellPrice() / product.Slots;
@@ -1034,7 +1075,7 @@ class DDMServer {
         Print("[DDM] Legacy ledger is unreadable; refusing to initialize a new ledger");
         return false;
       }
-      if (!NormalizeLegacyForSplit(legacy)) {
+      if (legacy.Pending != "" || !NormalizeLegacyForSplit(legacy)) {
         Print("[DDM] Legacy ledger needs offline migration; review tools/migrate_ledger.py");
         return false;
       }
@@ -1097,7 +1138,7 @@ class DDMServer {
     string error;
     DDMReadLedgerHot hot = new DDMReadLedgerHot();
     DDMReadLedgerCold cold = new DDMReadLedgerCold();
-    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot) || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString()) || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot) || hot.Pending != "" || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString()) || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
       Print("[DDM] Split ledger incomplete or invalid; market locked. No legacy or backup restore");
       return false;
     }
@@ -1126,8 +1167,33 @@ class DDMServer {
     if (ledger.Version != 4) return false;
     if (ledger.Revision < 1 || ledger.Revision > MAX_REVISION) return false;
     if (!ledger.Accounts || !ledger.ZoneStocks || !ledger.DemandStats) return false;
-    int expectedStockEntries = m_Config.Products.Count() * Math.Max(1, m_Config.Zones.Count());
+    int expectedStockEntries = m_Config.Products.Count() * m_LedgerZoneCount;
     if (ledger.ZoneStocks.Count() != expectedStockEntries) return false;
+    map<string, bool> accountIds = new map<string, bool>();
+    foreach (DDMAccount account: ledger.Accounts) {
+      if (!account || account.Id == "" || account.Balance < 0 || account.Balance > DDMProtocol.MAX_MONEY || accountIds.Contains(account.Id)) return false;
+      accountIds.Insert(account.Id, true);
+    }
+    // These checks also run at startup, before the live indexes exist.
+    map<string, int> capacities = new map<string, int>();
+    foreach (DDMProduct product: m_Config.Products) {
+      if (!product || product.ClassName == "" || capacities.Contains(product.ClassName)) return false;
+      capacities.Insert(product.ClassName, product.Capacity);
+    }
+    map<string, bool> stockKeys = new map<string, bool>();
+    foreach (DDMZoneStock stock: ledger.ZoneStocks) {
+      if (!stock || stock.ZoneIndex < 0 || stock.ZoneIndex >= m_LedgerZoneCount || !capacities.Contains(stock.ClassName)) return false;
+      int capacity = capacities.Get(stock.ClassName);
+      if (stock.ZoneIndex < m_Config.Zones.Count()) {
+        DDMZone configuredZone = m_Config.Zones[stock.ZoneIndex];
+        if (!configuredZone) return false;
+        if (configuredZone.CapacityOverride > 0) capacity = configuredZone.CapacityOverride;
+      }
+      if (stock.Count < 0 || stock.Count > capacity) return false;
+      string stockKey = stock.ZoneIndex.ToString() + ":" + stock.ClassName;
+      if (stockKeys.Contains(stockKey)) return false;
+      stockKeys.Insert(stockKey, true);
+    }
     return true;
   }
 
@@ -1219,8 +1285,8 @@ class DDMServer {
     if (!JsonFileLoader<DDMLedgerHot>.SaveFile(STATE_HOT_STAGE, m_StateHot, error)) {
       m_Ready = false; Print("[DDM] HOT LEDGER STAGE SAVE FAILURE: " + error); DeleteFile(STATE_HOT_STAGE); return false;
     }
-    DDMLedgerHot verify = new DDMLedgerHot();
-    if (!JsonFileLoader<DDMLedgerHot>.LoadFile(STATE_HOT_STAGE, verify, error) || !verify || verify.Version != m_StateHot.Version || verify.Revision != m_StateHot.Revision || verify.Checksum != m_StateHot.Checksum) {
+    DDMReadLedgerHot verify = new DDMReadLedgerHot();
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT_STAGE, verify, error) || !VerifyLedgerHot(verify) || verify.Pending != m_StateHot.Pending || verify.Version != m_StateHot.Version || verify.Revision != m_StateHot.Revision || verify.Checksum != m_StateHot.Checksum) {
       m_Ready = false; Print("[DDM] HOT LEDGER STAGE VERIFY FAILURE: " + error); DeleteFile(STATE_HOT_STAGE); return false;
     }
     if (!PromoteStaged(STATE_HOT_STAGE, STATE_HOT, BACKUP_HOT)) {
@@ -1314,34 +1380,42 @@ class DDMServer {
     if (!JsonFileLoader<DDMJournal>.LoadFile(JOURNAL_STAGE, verify, error) || !verify || verify.Entry != journal.Entry || verify.Revision != journal.Revision) {
       m_Ready = false; Print("[DDM] JOURNAL STAGE VERIFY FAILURE: " + error); DeleteFile(JOURNAL_STAGE); return false;
     }
-    if (FileExist(JOURNAL) && !DeleteFile(JOURNAL)) { m_Ready = false; Print("[DDM] Failed to replace journal"); DeleteFile(JOURNAL_STAGE); return false; }
-    if (!CopyFile(JOURNAL_STAGE, JOURNAL)) { m_Ready = false; Print("[DDM] Failed to promote staged journal"); DeleteFile(JOURNAL_STAGE); return false; }
+    if (FileExist(JOURNAL)) { m_Ready = false; Print("[DDM] Existing journal; market locked"); return false; }
+    if (!CopyFile(JOURNAL_STAGE, JOURNAL)) { m_Ready = false; Print("[DDM] Failed to promote staged journal"); return false; }
+    DDMJournal promoted = new DDMJournal();
+    if (!JsonFileLoader<DDMJournal>.LoadFile(JOURNAL, promoted, error) || !promoted || promoted.Entry != entry || promoted.Revision != journal.Revision) {
+      m_Ready = false;
+      Print("[DDM] Journal promotion verification failed; market locked");
+      return false;
+    }
     DeleteFile(JOURNAL_STAGE);
     return true;
   }
 
   protected bool FlushWrites() {
+    m_FlushScheduled = false;
+    // Finish/Cancel flush synchronously after clearing the pending owner.
+    if (!m_Ready || HasAnyPendingTrade()) return false;
     if (!m_DirtyHot && !m_DirtyCold) return true;
     m_Metrics.WriteQueueDepth++;
     
     bool success = true;
     if (m_DirtyHot && !SaveHot()) success = false;
-    if (m_DirtyCold && !SaveCold()) success = false;
+    if (success && m_Ready && m_DirtyCold && !SaveCold()) success = false;
     
     m_Metrics.WriteQueueDepth--;
     m_Metrics.LastSaveTime = GetGame().GetTime();
     m_LastFlushTime = GetGame().GetTime();
-    m_FlushScheduled = false;
     
     if (!success) {
       m_Metrics.FailedWrites++;
-      ScheduleFlush();
+      m_Ready = false;
     }
     return success;
   }
 
   protected void ScheduleFlush() {
-    if (m_FlushScheduled) return;
+    if (!m_Ready || m_FlushScheduled) return;
     m_FlushScheduled = true;
     GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).CallLater(FlushWrites, FLUSH_INTERVAL_MS, false);
   }
@@ -1364,70 +1438,6 @@ class DDMServer {
     if (!m_DirtyHot && !m_DirtyCold) return true;
     GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(FlushWrites);
     return FlushWrites();
-  }
-
-  protected bool RecoverPendingTrades() {
-    if (!FileExist(JOURNAL) && !FileExist(JOURNAL_STAGE)) return true;
-    
-    string error;
-    DDMJournal journal = new DDMJournal();
-    string loadPath = JOURNAL;
-    if (FileExist(JOURNAL_STAGE)) {
-      Print("[DDM] RECOVERY: Found staged journal, verifying");
-      loadPath = JOURNAL_STAGE;
-    }
-    
-    if (!JsonFileLoader<DDMJournal>.LoadFile(loadPath, journal, error)) {
-      Print("[DDM] Failed to load pending journal: " + error);
-      return false;
-    }
-    if (!journal || journal.Entry == "") {
-      if (loadPath == JOURNAL_STAGE) DeleteFile(JOURNAL_STAGE);
-      return true;
-    }
-    Print("[DDM] RECOVERY: Found pending journal entry: " + journal.Entry);
-    
-    array<string> parts = new array<string>();
-    journal.Entry.Split(" | ", parts);
-    if (parts.Count() < 4) {
-      Print("[DDM] RECOVERY: Malformed pending entry, clearing");
-      return ClearJournal();
-    }
-    
-    string op = parts[0];
-    string playerId = parts[1];
-    string productClass = parts[2];
-    int price = parts[3].ToInt();
-    
-    DDMAccount account = m_Accounts.Get(playerId);
-    DDMProduct product = FindProduct(productClass);
-    
-    if (!account || !product) {
-      Print("[DDM] RECOVERY: Account or product not found, clearing pending");
-      return ClearJournal();
-    }
-    
-    if (op == "BUY" || op == "CART") {
-      array<EntityAI> entries = new array<EntityAI>();
-      PlayerBase player = GetPlayerByIdentity(playerId);
-      if (player) player.GetInventory().EnumerateInventory(InventoryTraversalType.LEVELORDER, entries);
-      bool hasItem = false;
-      foreach (EntityAI entry: entries) {
-        ItemBase item = ItemBase.Cast(entry);
-        if (item && item.GetType() == productClass) { hasItem = true; break; }
-      }
-      if (!hasItem) {
-        Print("[DDM] RECOVERY: Player " + playerId + " does not have " + productClass + ", refunding " + price);
-        account.Balance += price;
-        MarkHotDirty();
-      } else {
-        Print("[DDM] RECOVERY: Player " + playerId + " already has " + productClass + ", trade committed");
-      }
-    } else if (op == "SELL" || op == "BULK SELL") {
-      Print("[DDM] RECOVERY: SELL operation - verifying inventory state for " + playerId);
-    }
-    
-    return ClearJournal();
   }
 
   protected bool ClearJournal() {
@@ -1489,6 +1499,12 @@ class DDMServer {
 
 
   protected bool BeginEntry(string entry, string playerId) {
+    if (!m_Ready || HasAnyPendingTrade()) return false;
+    if (FileExist(JOURNAL) || FileExist(JOURNAL_STAGE)) {
+      m_Ready = false;
+      Print("[DDM] Unresolved journal before transaction; market locked");
+      return false;
+    }
     if (m_State.Revision >= MAX_REVISION) return false;
     if (playerId == "") { Print("[DDM] BeginEntry called without playerId"); return false; }
     DDMPendingTrade trade = new DDMPendingTrade();
@@ -1512,10 +1528,14 @@ class DDMServer {
     return BeginEntry(string.Format("%1 | %2 | %3 | %4 | rev %5", op, a.Id, p.ClassName, price, m_State.Revision), a.Id);
   }
 
+  protected bool PendingMatches(string playerId, DDMPendingTrade trade) {
+    return m_Ready && trade && trade.PlayerId == playerId && m_State.Pending == playerId && trade.Revision == m_State.Revision && FileExist(JOURNAL);
+  }
+
   protected bool Finish(string playerId) {
     if (playerId == "") { Print("[DDM] Finish called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    if (!PendingMatches(playerId, trade)) { m_Ready = false; Print("[DDM] Pending trade mismatch; market locked"); return false; }
     string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     m_State.Revision++;
@@ -1529,7 +1549,7 @@ class DDMServer {
   protected bool Cancel(string playerId) {
     if (playerId == "") { Print("[DDM] Cancel called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    if (!PendingMatches(playerId, trade)) { m_Ready = false; Print("[DDM] Pending trade mismatch; market locked"); return false; }
     string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     Print("[DDM] CANCEL " + entry);
@@ -1566,15 +1586,26 @@ class DDMServer {
     }
   }
   
+  // Demand uses one global product capacity, not a per-zone average.
+  // Saturate only this pricing signal: excess stock must not make scarcity
+  // negative or invalidate saved scores. Legacy markets use ledger zone 0.
+  protected int DemandStock(DDMProduct product) {
+    int zones = 1;
+    if (m_Config.Zones) zones = Math.Max(1, m_Config.Zones.Count());
+    int stock = 0;
+    for (int zone = 0; zone < zones; zone++) {
+      stock += GetZoneStock(zone, product);
+      if (stock >= product.Capacity) return product.Capacity;
+    }
+    return stock;
+  }
+
   protected void ObserveTrade(DDMProduct product, string accountId, bool purchase) {
     if (!m_Config.DynamicDemand) return;
     DDMDemandStats stats = product.Stats;
     int now = DDMPrice.UtcMinute();
     Decay(stats, now);
-    int stock = 0;
-    if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-      foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
-    } else stock = product.Stock;
+    int stock = DemandStock(product);
     if (stock * 4 <= product.Capacity) {
       if (stats.ShortageSince <= 0) stats.ShortageSince = now;
     } else stats.ShortageSince = 0;
@@ -1634,10 +1665,7 @@ class DDMServer {
       DDMDemandStats stats = product.Stats;
       if (stats.Price > 0 && now - stats.PriceTime < cfg.PriceInterval) continue;
       Decay(stats, now);
-      int stock = 0;
-      if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-        foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
-      } else stock = product.Stock;
+      int stock = DemandStock(product);
       int scarcity = 100 - stock * 100 / product.Capacity;
       int activity = Math.Clamp(50 + (stats.RecentBuy - stats.RecentSell) * 50 / product.Capacity, 0, 100);
       int diversity = Math.Min(100, stats.Buyers.Count() * 20);
@@ -2247,7 +2275,7 @@ class DDMServer {
     if (!JsonFileLoader<DDMEditorItems>.SaveFile(EDITOR_ITEMS, catalog, error)) { m_Ready = false; return false; }
     m_Config.Products.Insert(product);
     m_Products.Insert(cls, product);
-    int numZones = Math.Max(1, m_Config.Zones.Count());
+    int numZones = m_LedgerZoneCount;
     for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
       int zoneInitial = initial;
       int zoneCapacity = capacity;
@@ -2416,17 +2444,7 @@ class DDMServer {
       string category = request.Category;
       category.ToLower();
       int first = request.Page * DDMEditorProtocol.PAGE_SIZE;
-      array<string> candidates = GetCandidateProducts(selected.Zone, request.Filter, category, false, null);
-      foreach (string cls: candidates) {
-        DDMProduct product = m_Products.Get(cls);
-        if (!product) continue;
-        if (request.ActiveOnly && !EditorAllows(selected.Zone, product.ClassName, 0)) continue;
-        string group = product.Category;
-        group.ToLower();
-        if (category != "" && category != group) continue;
-        if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(product);
-        total++;
-      }
+      total = CollectEditorPage(selected.Zone, request.Filter, category, request.ActiveOnly, first, pageItems);
     }
     rpc.Write(request.Page); rpc.Write(total); rpc.Write(pageItems.Count());
     foreach (DDMProduct listing: pageItems) {
@@ -2448,38 +2466,21 @@ class DDMServer {
     int numProducts = m_Config.Products.Count();
     Print(string.Format("[DDM BENCHMARK] Testing with %1 products", numProducts.ToString()));
     array<string> testFilters = {"", "can", "knife", "nav", "tool", "binoculars", "compass", "opener"};
-    array<string> testCategories = {"", "Tools", "Navigation", "General"};
+    array<string> testCategories = {"", "tools", "navigation", "general"};
+    array<ref DDMProduct> pageItems = new array<ref DDMProduct>();
     int iterations = 100;
-    int totalTime = 0;
-    int minTime = int.MAX;
-    int maxTime = 0;
+    int matches = 0;
+    int startTime = GetGame().GetTime();
     for (int i = 0; i < iterations; i++) {
-      string filter = testFilters[Math.RandomInt(0, testFilters.Count())];
-      string category = testCategories[Math.RandomInt(0, testCategories.Count())];
-      int zone = Math.RandomInt(-1, Math.Max(1, m_Config.Zones.Count()));
-      int startTime = GetGame().GetTime();
-      array<string> results = GetCandidateProducts(zone, filter, category, false, null);
-      int elapsed = GetGame().GetTime() - startTime;
-      totalTime += elapsed;
-      if (elapsed < minTime) minTime = elapsed;
-      if (elapsed > maxTime) maxTime = elapsed;
+      string filter = testFilters[i % testFilters.Count()];
+      int groupIndex = i / testFilters.Count();
+      string category = testCategories[groupIndex % testCategories.Count()];
+      matches += CollectEditorPage(-1, filter, category, false, 0, pageItems);
     }
-    float avgTime = totalTime / (float)iterations;
-    Print(string.Format("[DDM BENCHMARK] Results over %1 iterations:", iterations.ToString()));
-    Print(string.Format("  Average: %1 ms", avgTime.ToString()));
-    Print(string.Format("  Min: %1 ms", minTime.ToString()));
-    Print(string.Format("  Max: %1 ms", maxTime.ToString()));
-    Print(string.Format("  Products: %1", numProducts.ToString()));
-    if (numProducts <= 1000 && avgTime < 5.0) Print("[DDM BENCHMARK] PASS: < 5ms for 1000 products");
-    else if (numProducts <= 5000 && avgTime < 15.0) Print("[DDM BENCHMARK] PASS: < 15ms for 5000 products");
-    else if (numProducts <= 10000 && avgTime < 30.0) Print("[DDM BENCHMARK] PASS: < 30ms for 10000 products");
-    else Print("[DDM BENCHMARK] FAIL: Performance target not met");
-    Print("[DDM BENCHMARK] Cache statistics:");
-    Print(string.Format("  Search index revision: %1", m_SearchIndex.Revision.ToString()));
-    Print(string.Format("  Search cache revision: %1", m_SearchCache.Revision.ToString()));
-    int cacheEntries = 0;
-    foreach (int z, map<string, ref array<string>> zoneCache: m_SearchCache.Cache) cacheEntries += zoneCache.Count();
-    Print(string.Format("  Cache entries: %1", cacheEntries.ToString()));
+    int elapsed = GetGame().GetTime() - startTime;
+    Print(string.Format("[DDM BENCHMARK] Editor queries: %1; total matches: %2", iterations.ToString(), matches.ToString()));
+    if (elapsed > 0) Print(string.Format("[DDM BENCHMARK] Batch game time: %1 ms", elapsed.ToString()));
+    else Print("[DDM BENCHMARK] No game clock advance; timing unavailable.");
   }
 
   protected void RunPersistenceBenchmark() {

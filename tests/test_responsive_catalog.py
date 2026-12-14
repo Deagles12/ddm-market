@@ -23,7 +23,7 @@ class ResponsiveCatalog(unittest.TestCase):
     def test_native_resolution_contract_and_pixel_bounds(self):
         root_x, root_y, root_w, root_h = box("DDMRoot")
         panel_x, panel_y, panel_w, panel_h = box("CatalogSurface")
-        for screen_w, screen_h, expected in [(1280, 720, 4), (1920, 1080, 5), (2560, 1440, 6)]:
+        for screen_w, screen_h, expected in [(1280, 720, 4), (1366, 768, 5), (1600, 900, 5), (1920, 1080, 6), (2560, 1440, 6)]:
             with self.subTest(screen=(screen_w, screen_h)):
                 pixels_x, pixels_y = screen_w * root_w, screen_h * root_h
                 surface_pixels = panel_w * pixels_x
@@ -45,7 +45,7 @@ class ResponsiveCatalog(unittest.TestCase):
                     self.assertTrue(x+w_px <= xx or xx+ww <= x or y+h_px <= yy or yy+hh <= y)
                 self.assertGreater(w*pixels_x, 150)
                 self.assertEqual(len(set(s[0] for s in slots)), expected)
-                self.assertEqual(len(slots), 15)
+                self.assertEqual(len(slots), 24)
                 self.assertLessEqual(CONST["GRID_TOP"] + CONST["GRID_HEIGHT"] + .014 + box("Next")[3], panel_y + panel_h)
         self.assertIn("m_Surface.GetScreenSize(width, height)", GRID)
         self.assertIn("if (columns == m_Columns) return", GRID)
@@ -55,13 +55,29 @@ class ResponsiveCatalog(unittest.TestCase):
         self.assertEqual(LAYOUT.count("TextWidgetClass CardStock {"), PAGE_SIZE)
         self.assertIn("m_CardStockLabels.Insert(stockLabel)", MENU)
         self.assertIn("PaintStock(m_CardStockLabels[k], product, m_Tab == 2)", MENU)
-        self.assertIn('description = product.Owned.ToString() + " owned"', GRID)
-        self.assertIn('description = "Stock " + product.Stock.ToString()', GRID)
-        self.assertIn('description = "Sold out"', GRID)
-        self.assertIn('description = "Sell only"', GRID)
+        self.assertIn('description = "×" + product.Owned.ToString()', GRID)
+        self.assertIn('description = "×" + product.Stock.ToString()', GRID)
+        self.assertIn('description = "×0"', GRID)
+        self.assertIn('description = "Sell"', GRID)
         sx, sy, sw, sh = box("CardStock")
         px, py, pw, ph = box("CardPrice0")
         self.assertLessEqual(px + pw, sx)
         self.assertLessEqual(sx + sw, 1)
         self.assertLessEqual(sy + sh, 1)
         self.assertGreater(sy, box("CardTitle0")[1])
+
+    def test_max_uses_confirmed_dynamic_total_without_submitting(self):
+        helper = MENU.split("protected int AffordableQuantity(", 1)[1].split("protected void StepPurchase", 1)[0]
+        for condition in ("!HasConfirmedQuote()", "row.Stock < 1", "QtyLimit(row)", "LineTotal(row, n)", "cost <= m_Snapshot.Balance"):
+            self.assertIn(condition, helper)
+        click = MENU.split('if (name == "CartMax")', 1)[1].split('if (name == "StatsToggle")', 1)[0]
+        self.assertIn("AffordableQuantity(Selected())", click)
+        self.assertNotIn("Send(", click)
+
+    def test_trade_sidebar_and_header(self):
+        for names in (["FavoritesView", "InventoryView", "MarketTab", "CategoryHeader"] + ["Category%d" % i for i in range(8)] + ["CategoryPrev", "CategoryNext"],
+                      ["TraderLabel", "SearchChrome", "OrdersTab", "OverviewTab", "Balance", "Refresh", "Close"]):
+            for first, second in combinations(names, 2):
+                x,y,w,h = box(first)
+                a,b,c,d = box(second)
+                self.assertTrue(x+w <= a or a+c <= x or y+h <= b or b+d <= y, (first,second))

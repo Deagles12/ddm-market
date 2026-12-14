@@ -1,7 +1,7 @@
 // Text tints used for runtime content, aligned with the native graphite atlas.
 class DDMTheme {
-	static const int PRIMARY_TEXT = 0xFFE8EAED;
-	static const int SECONDARY_TEXT = 0xFF939BA4;
+	static const int PRIMARY_TEXT = 0xFFF0F1F2;
+	static const int SECONDARY_TEXT = 0xFFA3ABB4;
 	static const int PRICE_ACCENT = 0xFFD5A15D;
 };
 

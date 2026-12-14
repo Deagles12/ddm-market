@@ -1,4 +1,4 @@
-"""Build transparent DDM Market atlases from vendored Lucide vectors. No network calls."""
+"""Build market atlases from market_icons.png. Regenerate it with node tools/market_icons.cjs."""
 import argparse
 import hashlib
 import io
@@ -12,9 +12,9 @@ ART = Path(__file__).resolve().parent / "lucide"
 SLOTS = json.loads((ART / "manifest.json").read_text(encoding="utf-8"))["icons"]
 SIZE = 32
 PALETTE = {
-    "background": "#141618", "panel": "#1C1F22", "card": "#25292D",
-    "hover": "#34393E", "border": "#3D4349", "primary": "#E8EAED",
-    "secondary": "#939BA4", "accent": "#D5A15D", "sell_all": "#3478C9",
+    "background": "#111315", "panel": "#191C1F", "card": "#22262A",
+    "hover": "#30353A", "border": "#3D4349", "primary": "#F0F1F2",
+    "secondary": "#A3ABB4", "accent": "#D5A15D", "sell_all": "#2867B2",
 }
 SURFACES = {
     "normal": (PALETTE["border"], PALETTE["card"]), "hover": ("#58616A", PALETTE["hover"]),
@@ -22,10 +22,16 @@ SURFACES = {
     "panel": (PALETTE["border"], PALETTE["panel"]),
     "primary": (PALETTE["accent"], "#303438"),
 }
-BULK = {
-    "normal": ("#5592D8", PALETTE["sell_all"]), "hover": ("#79AEE6", "#4387D7"),
-    "active": ("#91C0EA", "#285D99"), "disabled": ("#3D4957", "#29343F"),
-}
+# Only the hover edge brightens. White labels stay on the AA base.
+def trade_colors(base, hover, pressed, disabled):
+    return {"normal": (base, base), "hover": (hover, base),
+            "active": (pressed, pressed), "disabled": (disabled, disabled),
+            "focus": ("#FFFFFF", base)}
+
+
+BULK = trade_colors("#2867B2", "#3478C9", "#204D84", "#293D54")
+BUY = trade_colors("#287A4D", "#30905B", "#1D5B39", "#263F35")
+SELL = trade_colors("#B44040", "#CC5050", "#883131", "#503236")
 
 
 def verify_svg(path, expected):
@@ -40,7 +46,7 @@ def render_sources():
     for name in sorted(set(SLOTS.values())):
         svg = ART / "svg" / f"{name}.svg"
         verify_svg(svg, manifest["sha256"][svg.name])
-        data = svg.read_text(encoding="utf-8").replace('stroke="currentColor"', 'stroke="#E8EAED"')
+        data = svg.read_text(encoding="utf-8").replace('stroke="currentColor"', 'stroke="#F0F1F2"')
         raw = Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=data, width=512, height=512))).convert("RGBA")
         mask = raw.getchannel("A")
         bounds = mask.getbbox()
@@ -63,12 +69,11 @@ def render_sources():
 
 def rasterize(multiplier):
     texture = Image.new("RGBA", (256*multiplier, 256*multiplier), (255,255,255,0))
-    for index, asset in enumerate(SLOTS.values()):
-        # Use neutral white RGB beneath alpha; DayZ ImageWidget.SetColor is the final tint.
-        path = ART / "png" / "256" / (asset+".png")
-        with Image.open(path) as source:
-            step = SIZE*multiplier
-            mask = source.getchannel("A").resize((step,step), Image.Resampling.LANCZOS)
+    sheet = Image.open(ROOT / "tools" / "market_icons.png").getchannel("A")
+    step = SIZE * multiplier
+    for index in range(len(SLOTS)):
+        x, y = index % 8 * 128, index // 8 * 128
+        mask = sheet.crop((x, y, x+128, y+128)).resize((step, step), Image.Resampling.LANCZOS)
         cell = Image.new("RGBA", (step,step), (255,255,255,0))
         cell.putalpha(mask)
         texture.paste(cell, (index%8*step,index//8*step))
@@ -78,7 +83,18 @@ def rasterize(multiplier):
         brush.rectangle((x*d,y*d,(x+w)*d-1,(y+h)*d-1),fill=ImageColor.getrgb(col)+(255,))
     tile(228,228,8,8,PALETTE["hover"])
     tile(244,228,8,8,PALETTE["secondary"])
+    # Padlock in the first unused slot after the market glyphs.
+    d = multiplier
+    brush.arc((42*d,165*d,54*d,181*d),180,360,fill="white",width=3*d)
+    brush.rounded_rectangle((38*d,173*d,58*d,188*d),radius=3*d,outline="white",width=3*d)
+    brush.line((48*d,179*d,48*d,183*d),fill="white",width=2*d)
     tiles={}
+    for prefix,offset,group in [("buy_",4,BUY),("sell_",100,SELL)]:
+        for i,(state,pair) in enumerate(group.items()):
+            for row,(kind,col) in enumerate(zip(("edge","fill"),pair)):
+                x,y=offset+i*16,200+row*8
+                tile(x,y,4,4,col)
+                tiles[f"{kind}_{prefix}{state}"]=(x+1,y+1)
     for prefix, offset, group in [("",164,SURFACES),("bulk_",4,BULK)]:
         for i,(state,pair) in enumerate(group.items()):
             for row,(kind,col) in enumerate(zip(("edge","fill"),pair)):
@@ -102,7 +118,7 @@ def atlas(path):
         lines.extend(['  ImageSetTextureClass {',f'   mpix {multiplier}',f'   path "DDM_Market/gui/{name}"','  }'])
     lines.extend([' }',' Images {'])
     regions=[(name,i%8*SIZE,i//8*SIZE,SIZE) for i,name in enumerate(SLOTS)]
-    regions.extend([('selection',228,228,8),('scroll',244,228,8)])
+    regions.extend([('lock',32,160,32),('selection',228,228,8),('scroll',244,228,8)])
     regions.extend((name,x,y,1) for name,(x,y) in tiles.items())
     for n,x,y,w in regions:
         lines += [f'  ImageSetDefClass {n} {{',f'   Name "{n}"',f'   Pos {x} {y}',f'   Size {w} {w}','   Flags 0','  }']

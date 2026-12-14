@@ -44,6 +44,10 @@ modded class PlayerBase {
 	ref map<string, int> DDMSaleTotals = new map<string, int>();
 	ref DDMSnapshot DDMClientSnapshot;
 	int DDMClientRevision;
+	// Refresh has no approval token. Negative values correlate only catalog reads.
+	protected int DDMReadSequence;
+	protected string DDMExpectedRead;
+	protected bool DDMTaggedServer;
 	
 	int DDMCategoriesRev;
 	int DDMBulletinRev;
@@ -55,6 +59,13 @@ modded class PlayerBase {
 	
 	void DDMRequest(int op, int token, string cls, int page, string filter, array<string> cart, int sort, bool inventoryOnly, string category, map<string, string> bundleAttachments = null, int approvedBundle = 0) {
 		ScriptRPC rpc = new ScriptRPC();
+		DDMExpectedRead = "";
+		if (op == DDMProtocol.REFRESH) {
+			DDMReadSequence++;
+			if (DDMReadSequence <= 0) DDMReadSequence = 1;
+			token = -DDMReadSequence;
+			DDMExpectedRead = "DDM:R" + token.ToString();
+		}
 		rpc.Write(op); rpc.Write(token); rpc.Write(cls); rpc.Write(page); rpc.Write(filter); rpc.Write(sort); rpc.Write(inventoryOnly);
 		int count = 0; if (cart) count = cart.Count();
 		rpc.Write(count);
@@ -175,6 +186,14 @@ modded class PlayerBase {
      if (!ctx.Read(categoryName) || categoryName == "" || categoryName.Length() > 40) return;
      snap.Categories.Insert(categoryName);
     }
+    // Match before committing a client revision, including across menu reopen.
+    // Legacy servers return an empty status on refresh. No new wire fields.
+    if (snap.Status.IndexOf("DDM:R-") == 0) {
+     if (snap.Status != DDMExpectedRead) return;
+     DDMTaggedServer = true;
+     snap.Status = "";
+    } else if (snap.Token > 0 && DDMExpectedRead != "" && (DDMTaggedServer || snap.Status != "")) return;
+    DDMExpectedRead = "";
     DDMClientSnapshot = snap; DDMClientRevision++;
     DDMLastFullSnapshotRev = 0;
     if (snap.Categories.Count() > 0) DDMCategoriesRev = 1; else DDMCategoriesRev = 0;
