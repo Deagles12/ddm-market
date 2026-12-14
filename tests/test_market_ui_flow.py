@@ -58,6 +58,38 @@ class MarketUiFlow(unittest.TestCase):
         self.assertIn("m_Page == m_Snapshot.Page", SOURCE)
         self.assertIn("m_Filter == m_SentFilter && !m_LocalFilterActive", SOURCE)
 
+    def test_provisional_page_is_never_the_final_empty_state(self):
+        empty = SOURCE.split("protected void ApplyEmpty()", 1)[1].split("protected void ApplyPageLabel()", 1)[0]
+        self.assertLess(empty.index("CatalogPending()"), empty.index("No tradable items match"))
+        self.assertIn('if (CatalogPending()) countLabel = "Searching..."', SOURCE)
+        self.assertIn('if (HasConfirmedQuote()) m_SelectedClass = r.ClassName;', SOURCE)
+        self.assertIn('if (m_Tab == 2 && row.Owned <= 0) continue;', SOURCE)
+        self.assertIn("m_PagePreview", SOURCE)
+        self.assertNotIn("m_FullCatalog", SOURCE)
+
+    def test_reset_and_timeout_never_repeat_a_trade(self):
+        reset = SOURCE.split("protected void ResetFilters()", 1)[1].split("protected void Send(", 1)[0]
+        for token in ('m_Category = ""', 'm_Search.SetText("")', 'm_SortMode = 0', 'm_Tab = 1', 'm_Page = 0'):
+            self.assertIn(token, reset)
+        self.assertIn("m_ReadQueued", SOURCE)
+        self.assertIn("m_TimedOut = true", SOURCE)
+        self.assertIn('if (name == "Refresh" && !m_Waiting) { Send(DDMProtocol.REFRESH, "");', SOURCE)
+
+    def test_refresh_correlation_preserves_wire_shape(self):
+        world = Path(__file__).resolve().parents[1] / "DDM_Market/scripts/4_World"
+        player = (world / "DDMPlayer.c").read_text()
+        server = (world / "DDMServer.c").read_text()
+        self.assertIn("snap.Status != DDMExpectedRead", player)
+        self.assertIn("if (token < 0)", server)
+        self.assertIn('rpc.Write(op); rpc.Write(token); rpc.Write(cls);', player)
+        self.assertIn("m_SentCategory == m_Category", SOURCE)
+        self.assertIn("m_SentSort == m_SortMode", SOURCE)
+        self.assertIn("m_SentTab == m_Tab", SOURCE)
+
+    def test_price_only_update_keeps_native_models(self):
+        self.assertIn("thumbnail.ClassName == className) return;", SOURCE)
+        self.assertIn("m_PreviewClass != r.ClassName && m_TryOnClass != r.ClassName", SOURCE)
+
     def test_metrics_render_on_dirty_detail(self):
         self.assertIn("RenderMetrics(r, held);", SOURCE)
         self.assertNotIn("\n\t\tDetail();", SOURCE)

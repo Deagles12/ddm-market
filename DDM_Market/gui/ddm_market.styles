@@ -173,6 +173,120 @@ SOFTWARE.
                 <Item Name="Center" Image="fill_disabled" />
             </State>
         </Style>
+        <Style Name="DDMBuy" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_buy_normal" />
+                <Item Name="Top" Image="edge_buy_normal" />
+                <Item Name="RightTop" Image="edge_buy_normal" />
+                <Item Name="Right" Image="edge_buy_normal" />
+                <Item Name="RightBottom" Image="edge_buy_normal" />
+                <Item Name="Bottom" Image="edge_buy_normal" />
+                <Item Name="LeftBottom" Image="edge_buy_normal" />
+                <Item Name="Left" Image="edge_buy_normal" />
+                <Item Name="Center" Image="fill_buy_normal" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="LeftTop" Image="edge_buy_active" />
+                <Item Name="Top" Image="edge_buy_active" />
+                <Item Name="RightTop" Image="edge_buy_active" />
+                <Item Name="Right" Image="edge_buy_active" />
+                <Item Name="RightBottom" Image="edge_buy_active" />
+                <Item Name="Bottom" Image="edge_buy_active" />
+                <Item Name="LeftBottom" Image="edge_buy_active" />
+                <Item Name="Left" Image="edge_buy_active" />
+                <Item Name="Center" Image="fill_buy_active" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="LeftTop" Image="edge_buy_hover" />
+                <Item Name="Top" Image="edge_buy_hover" />
+                <Item Name="RightTop" Image="edge_buy_hover" />
+                <Item Name="Right" Image="edge_buy_hover" />
+                <Item Name="RightBottom" Image="edge_buy_hover" />
+                <Item Name="Bottom" Image="edge_buy_hover" />
+                <Item Name="LeftBottom" Image="edge_buy_hover" />
+                <Item Name="Left" Image="edge_buy_hover" />
+                <Item Name="Center" Image="fill_buy_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="edge_buy_focus" />
+                <Item Name="Top" Image="edge_buy_focus" />
+                <Item Name="RightTop" Image="edge_buy_focus" />
+                <Item Name="Right" Image="edge_buy_focus" />
+                <Item Name="RightBottom" Image="edge_buy_focus" />
+                <Item Name="Bottom" Image="edge_buy_focus" />
+                <Item Name="LeftBottom" Image="edge_buy_focus" />
+                <Item Name="Left" Image="edge_buy_focus" />
+                <Item Name="Center" Image="fill_buy_focus" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="edge_buy_disabled" />
+                <Item Name="Top" Image="edge_buy_disabled" />
+                <Item Name="RightTop" Image="edge_buy_disabled" />
+                <Item Name="Right" Image="edge_buy_disabled" />
+                <Item Name="RightBottom" Image="edge_buy_disabled" />
+                <Item Name="Bottom" Image="edge_buy_disabled" />
+                <Item Name="LeftBottom" Image="edge_buy_disabled" />
+                <Item Name="Left" Image="edge_buy_disabled" />
+                <Item Name="Center" Image="fill_buy_disabled" />
+            </State>
+        </Style>
+        <Style Name="DDMSell" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="edge_sell_normal" />
+                <Item Name="Top" Image="edge_sell_normal" />
+                <Item Name="RightTop" Image="edge_sell_normal" />
+                <Item Name="Right" Image="edge_sell_normal" />
+                <Item Name="RightBottom" Image="edge_sell_normal" />
+                <Item Name="Bottom" Image="edge_sell_normal" />
+                <Item Name="LeftBottom" Image="edge_sell_normal" />
+                <Item Name="Left" Image="edge_sell_normal" />
+                <Item Name="Center" Image="fill_sell_normal" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="LeftTop" Image="edge_sell_active" />
+                <Item Name="Top" Image="edge_sell_active" />
+                <Item Name="RightTop" Image="edge_sell_active" />
+                <Item Name="Right" Image="edge_sell_active" />
+                <Item Name="RightBottom" Image="edge_sell_active" />
+                <Item Name="Bottom" Image="edge_sell_active" />
+                <Item Name="LeftBottom" Image="edge_sell_active" />
+                <Item Name="Left" Image="edge_sell_active" />
+                <Item Name="Center" Image="fill_sell_active" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="LeftTop" Image="edge_sell_hover" />
+                <Item Name="Top" Image="edge_sell_hover" />
+                <Item Name="RightTop" Image="edge_sell_hover" />
+                <Item Name="Right" Image="edge_sell_hover" />
+                <Item Name="RightBottom" Image="edge_sell_hover" />
+                <Item Name="Bottom" Image="edge_sell_hover" />
+                <Item Name="LeftBottom" Image="edge_sell_hover" />
+                <Item Name="Left" Image="edge_sell_hover" />
+                <Item Name="Center" Image="fill_sell_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="edge_sell_focus" />
+                <Item Name="Top" Image="edge_sell_focus" />
+                <Item Name="RightTop" Image="edge_sell_focus" />
+                <Item Name="Right" Image="edge_sell_focus" />
+                <Item Name="RightBottom" Image="edge_sell_focus" />
+                <Item Name="Bottom" Image="edge_sell_focus" />
+                <Item Name="LeftBottom" Image="edge_sell_focus" />
+                <Item Name="Left" Image="edge_sell_focus" />
+                <Item Name="Center" Image="fill_sell_focus" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="edge_sell_disabled" />
+                <Item Name="Top" Image="edge_sell_disabled" />
+                <Item Name="RightTop" Image="edge_sell_disabled" />
+                <Item Name="Right" Image="edge_sell_disabled" />
+                <Item Name="RightBottom" Image="edge_sell_disabled" />
+                <Item Name="Bottom" Image="edge_sell_disabled" />
+                <Item Name="LeftBottom" Image="edge_sell_disabled" />
+                <Item Name="Left" Image="edge_sell_disabled" />
+                <Item Name="Center" Image="fill_sell_disabled" />
+            </State>
+        </Style>
         <Style Name="DDMSellAll" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">
                 <Item Name="LeftTop" Image="edge_bulk_normal" />
@@ -208,15 +322,15 @@ SOFTWARE.
                 <Item Name="Center" Image="fill_bulk_hover" />
             </State>
             <State Name="Focus">
-                <Item Name="LeftTop" Image="edge_bulk_hover" />
-                <Item Name="Top" Image="edge_bulk_hover" />
-                <Item Name="RightTop" Image="edge_bulk_hover" />
-                <Item Name="Right" Image="edge_bulk_hover" />
-                <Item Name="RightBottom" Image="edge_bulk_hover" />
-                <Item Name="Bottom" Image="edge_bulk_hover" />
-                <Item Name="LeftBottom" Image="edge_bulk_hover" />
-                <Item Name="Left" Image="edge_bulk_hover" />
-                <Item Name="Center" Image="fill_bulk_hover" />
+                <Item Name="LeftTop" Image="edge_bulk_focus" />
+                <Item Name="Top" Image="edge_bulk_focus" />
+                <Item Name="RightTop" Image="edge_bulk_focus" />
+                <Item Name="Right" Image="edge_bulk_focus" />
+                <Item Name="RightBottom" Image="edge_bulk_focus" />
+                <Item Name="Bottom" Image="edge_bulk_focus" />
+                <Item Name="LeftBottom" Image="edge_bulk_focus" />
+                <Item Name="Left" Image="edge_bulk_focus" />
+                <Item Name="Center" Image="fill_bulk_focus" />
             </State>
             <State Name="Disabled">
                 <Item Name="LeftTop" Image="edge_bulk_disabled" />
@@ -228,6 +342,63 @@ SOFTWARE.
                 <Item Name="LeftBottom" Image="edge_bulk_disabled" />
                 <Item Name="Left" Image="edge_bulk_disabled" />
                 <Item Name="Center" Image="fill_bulk_disabled" />
+            </State>
+        </Style>
+        <Style Name="DDMNav" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
+            <State Name="Normal">
+                <Item Name="LeftTop" Image="base_background" />
+                <Item Name="Top" Image="base_background" />
+                <Item Name="RightTop" Image="base_background" />
+                <Item Name="Right" Image="base_background" />
+                <Item Name="RightBottom" Image="base_background" />
+                <Item Name="Bottom" Image="base_background" />
+                <Item Name="LeftBottom" Image="base_background" />
+                <Item Name="Left" Image="base_background" />
+                <Item Name="Center" Image="base_background" />
+            </State>
+            <State Name="Pushed">
+                <Item Name="LeftTop" Image="base_panel" />
+                <Item Name="Top" Image="base_panel" />
+                <Item Name="RightTop" Image="base_panel" />
+                <Item Name="Right" Image="base_panel" />
+                <Item Name="RightBottom" Image="base_panel" />
+                <Item Name="Bottom" Image="base_panel" />
+                <Item Name="LeftBottom" Image="base_panel" />
+                <Item Name="Left" Image="base_panel" />
+                <Item Name="Center" Image="base_panel" />
+            </State>
+            <State Name="Highlight">
+                <Item Name="LeftTop" Image="base_hover" />
+                <Item Name="Top" Image="base_hover" />
+                <Item Name="RightTop" Image="base_hover" />
+                <Item Name="Right" Image="base_hover" />
+                <Item Name="RightBottom" Image="base_hover" />
+                <Item Name="Bottom" Image="base_hover" />
+                <Item Name="LeftBottom" Image="base_hover" />
+                <Item Name="Left" Image="base_hover" />
+                <Item Name="Center" Image="base_hover" />
+            </State>
+            <State Name="Focus">
+                <Item Name="LeftTop" Image="base_hover" />
+                <Item Name="Top" Image="base_hover" />
+                <Item Name="RightTop" Image="base_hover" />
+                <Item Name="Right" Image="base_hover" />
+                <Item Name="RightBottom" Image="base_hover" />
+                <Item Name="Bottom" Image="base_hover" />
+                <Item Name="LeftBottom" Image="base_hover" />
+                <Item Name="Left" Image="base_hover" />
+                <Item Name="Center" Image="base_hover" />
+            </State>
+            <State Name="Disabled">
+                <Item Name="LeftTop" Image="base_background" />
+                <Item Name="Top" Image="base_background" />
+                <Item Name="RightTop" Image="base_background" />
+                <Item Name="Right" Image="base_background" />
+                <Item Name="RightBottom" Image="base_background" />
+                <Item Name="Bottom" Image="base_background" />
+                <Item Name="LeftBottom" Image="base_background" />
+                <Item Name="Left" Image="base_background" />
+                <Item Name="Center" Image="base_background" />
             </State>
         </Style>
         <Style Name="DDMPrimary" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
@@ -291,15 +462,15 @@ SOFTWARE.
     <Widget Name="EditBoxWidget">
         <Style Name="DDMFrame" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">
-                <Item Name="LeftTop" Image="edge_normal" />
-                <Item Name="Top" Image="edge_normal" />
-                <Item Name="RightTop" Image="edge_normal" />
-                <Item Name="Right" Image="edge_normal" />
-                <Item Name="RightBottom" Image="edge_normal" />
-                <Item Name="Bottom" Image="edge_normal" />
-                <Item Name="LeftBottom" Image="edge_normal" />
-                <Item Name="Left" Image="edge_normal" />
-                <Item Name="Center" Image="fill_normal" />
+                <Item Name="LeftTop" Image="fill_panel" />
+                <Item Name="Top" Image="fill_panel" />
+                <Item Name="RightTop" Image="fill_panel" />
+                <Item Name="Right" Image="fill_panel" />
+                <Item Name="RightBottom" Image="fill_panel" />
+                <Item Name="Bottom" Image="fill_panel" />
+                <Item Name="LeftBottom" Image="fill_panel" />
+                <Item Name="Left" Image="fill_panel" />
+                <Item Name="Center" Image="fill_panel" />
             </State>
             <State Name="Focus">
                 <Item Name="LeftTop" Image="edge_hover" />
@@ -328,7 +499,7 @@ SOFTWARE.
     <Widget Name="ButtonWidget">
         <Style Name="Empty" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">
-                <Item Name="Center" Image="fill_normal" />
+                <Item Name="Center" Image="fill_panel" />
             </State>
             <State Name="Pushed">
                 <Item Name="Center" Image="fill_active" />
@@ -360,14 +531,14 @@ SOFTWARE.
         </Style>
         <Style Name="DDMPanel" Font="gui/fonts/MetronBook" ImageSet="ddm_icons" Color="4294967295">
             <State Name="Normal">
-                <Item Name="LeftTop" Image="edge_panel" />
-                <Item Name="Top" Image="edge_panel" />
-                <Item Name="RightTop" Image="edge_panel" />
-                <Item Name="Right" Image="edge_panel" />
-                <Item Name="RightBottom" Image="edge_panel" />
-                <Item Name="Bottom" Image="edge_panel" />
-                <Item Name="LeftBottom" Image="edge_panel" />
-                <Item Name="Left" Image="edge_panel" />
+                <Item Name="LeftTop" Image="fill_panel" />
+                <Item Name="Top" Image="fill_panel" />
+                <Item Name="RightTop" Image="fill_panel" />
+                <Item Name="Right" Image="fill_panel" />
+                <Item Name="RightBottom" Image="fill_panel" />
+                <Item Name="Bottom" Image="fill_panel" />
+                <Item Name="LeftBottom" Image="fill_panel" />
+                <Item Name="Left" Image="fill_panel" />
                 <Item Name="Center" Image="fill_panel" />
             </State>
         </Style>

@@ -258,6 +258,12 @@ ImageSetClass {
    Size 32 32
    Flags 0
   }
+  ImageSetDefClass lock {
+   Name "lock"
+   Pos 32 160
+   Size 32 32
+   Flags 0
+  }
   ImageSetDefClass selection {
    Name "selection"
    Pos 228 228
@@ -268,6 +274,126 @@ ImageSetClass {
    Name "scroll"
    Pos 244 228
    Size 8 8
+   Flags 0
+  }
+  ImageSetDefClass edge_buy_normal {
+   Name "edge_buy_normal"
+   Pos 5 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_buy_normal {
+   Name "fill_buy_normal"
+   Pos 5 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_buy_hover {
+   Name "edge_buy_hover"
+   Pos 21 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_buy_hover {
+   Name "fill_buy_hover"
+   Pos 21 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_buy_active {
+   Name "edge_buy_active"
+   Pos 37 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_buy_active {
+   Name "fill_buy_active"
+   Pos 37 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_buy_disabled {
+   Name "edge_buy_disabled"
+   Pos 53 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_buy_disabled {
+   Name "fill_buy_disabled"
+   Pos 53 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_buy_focus {
+   Name "edge_buy_focus"
+   Pos 69 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_buy_focus {
+   Name "fill_buy_focus"
+   Pos 69 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_sell_normal {
+   Name "edge_sell_normal"
+   Pos 101 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_sell_normal {
+   Name "fill_sell_normal"
+   Pos 101 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_sell_hover {
+   Name "edge_sell_hover"
+   Pos 117 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_sell_hover {
+   Name "fill_sell_hover"
+   Pos 117 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_sell_active {
+   Name "edge_sell_active"
+   Pos 133 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_sell_active {
+   Name "fill_sell_active"
+   Pos 133 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_sell_disabled {
+   Name "edge_sell_disabled"
+   Pos 149 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_sell_disabled {
+   Name "fill_sell_disabled"
+   Pos 149 209
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_sell_focus {
+   Name "edge_sell_focus"
+   Pos 165 201
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_sell_focus {
+   Name "fill_sell_focus"
+   Pos 165 209
+   Size 1 1
    Flags 0
   }
   ImageSetDefClass edge_normal {
@@ -387,6 +513,18 @@ ImageSetClass {
   ImageSetDefClass fill_bulk_disabled {
    Name "fill_bulk_disabled"
    Pos 53 249
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass edge_bulk_focus {
+   Name "edge_bulk_focus"
+   Pos 69 241
+   Size 1 1
+   Flags 0
+  }
+  ImageSetDefClass fill_bulk_focus {
+   Name "fill_bulk_focus"
+   Pos 69 249
    Size 1 1
    Flags 0
   }

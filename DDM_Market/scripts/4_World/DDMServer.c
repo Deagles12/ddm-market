@@ -350,7 +350,10 @@ class DDMServer {
       player.DDMFilter = filter;
       player.DDMFilter.ToLower();
       player.DDMCategory = category;
-      Reply(player, a, "");
+      // Preserve legacy refresh behavior and the existing snapshot layout.
+      string readStatus = "";
+      if (token < 0) readStatus = "DDM:R" + token.ToString();
+      Reply(player, a, readStatus);
       return;
     }
     if (op != DDMProtocol.BUY && op != DDMProtocol.SELL && op != DDMProtocol.CART && op != DDMProtocol.SELL_BULK && op != DDMProtocol.BUY_BUNDLE && op != DDMProtocol.SELL_ALL) return;

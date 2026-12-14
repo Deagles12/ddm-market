@@ -38,3 +38,26 @@ class SellAllContracts(TestCase):
         for symbol in ("GetItemInHands()", "GetAttachmentFromIndex", "GetCargo()", "cargo.GetItem(index)", "visited.Contains"):
             self.assertIn(symbol,tree)
         self.assertEqual(SERVER.count("CollectTradeInventory(player, entries);"),3)
+
+class SellAllMenuContracts(TestCase):
+    menu = (S / "5_Mission/DDMMenu.c").read_text(encoding="utf-8")
+    render = menu.split("protected void RenderSellAll(", 1)[1].split("protected void ApplyDetail(", 1)[0]
+
+    def test_action_and_estimate_use_server_quote(self):
+        self.assertIn('"Owned: " + row.Owned.ToString()', self.render)
+        self.assertNotIn("Eligible:", self.render)
+        self.assertIn("Eligible: %2", self.menu)
+        self.assertIn('m_SellAllLabel.SetText("Sell all ×" + row.SellAllCount.ToString()', self.render)
+        self.assertIn('m_SellAllEstimate.SetText(row.SellAllTotal.ToString()', self.render)
+        self.assertIn("m_SellAll.Enable(CanSellSelectedBatch(row))", self.render)
+
+    def test_stock_full_precedes_zero_eligible_hint(self):
+        self.assertIn("if (!itemSell || stock >= tradeCapacity) sellable = 0;", SERVER)
+        self.assertLess(self.render.index("row.Stock >= row.TradeCapacity"),
+                        self.render.index("row.Sellable < 1"))
+
+    def test_partial_quote_reports_only_confirmed_limits(self):
+        partial = self.render.split("if (row.SellAllCount < row.Sellable)", 1)[1]
+        self.assertNotIn("TradeCapacity", partial)
+        self.assertNotIn("MAX_SELL_ALL", partial)
+        self.assertIn("Trade limit for this batch", partial)
