@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Refuse overlapping journals and verify the promoted journal before item changes. Remove the unused speculative refund path.
+- Reject inconsistent bulk sale plans, prune expired request records and re-arm delayed persistence after direct saves.
+- Filter the current snapshot, guard missing try-on inventories and distinguish Buy (green), Sell (red) and Sell all (blue).
+- Build only from DDM_Market/. Remove the outdated addon mirror and validate both icon scales and the catalog grid in CI.
+
 ## 0.6.0 development
 
 - Added bounded demand statistics, configurable prices, coordinated orders, market bulletin and price history.

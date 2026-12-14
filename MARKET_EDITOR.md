@@ -7,7 +7,7 @@ The editor is included in DDM Market and has no CF or VPP requirement. Press **F
 Enter the administrators' SteamID64 values in the server profile's `DDM_Market/Admins.json`:
 
 ```json
-{"SteamIDs":["76561198000000000"]}
+{"SteamIDs":["YOUR_STEAM64_ID"]}
 ```
 
 A fresh profile generates an empty list. Use actual SteamID64 values from the accounts that will edit the market. The server reads this list at startup. Editing traders, assortments and prices afterward takes effect immediately.
