@@ -252,7 +252,23 @@ class DDMServer {
       if (!JsonFileLoader<DDMConfig>.SaveFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
     } else if (!JsonFileLoader<DDMConfig>.LoadFile(CONFIG, m_Config, error)) { Print("[DDM] " + error); return; }
     if (m_Config && (m_Config.Version == 1 || m_Config.Version == 2 || m_Config.Version == 3 || m_Config.Version == 4 || m_Config.Version == 5)) { m_Config.Version = 6; if (!m_Config.ProtectedClasses) m_Config.ProtectedClasses = new array<string>(); Print("[DDM] Legacy config accepted in memory; see migration guide"); }
+    if (!m_Config || !m_Config.Zones || m_Config.Zones.Count() > 64) { Print("[DDM] Invalid market configuration"); return; }
     if (!EditorLoadInputs()) { Print("[DDM] Catalog override is invalid; market locked"); return; }
+    // Validate the effective catalog (including Items.json) before LoadLedger
+    // can seed stock or write a new split ledger. No price math before bounds.
+    if (!ValidDemandConfig()) { Print("[DDM] Invalid demand settings"); return; }
+    if (!m_Config.Products || m_Config.Products.Count() < 1 || m_Config.Products.Count() > DDMProtocol.MAX_PRODUCTS) { Print("[DDM] Invalid catalog size"); return; }
+    foreach (DDMZone configuredZone: m_Config.Zones) {
+      if (!configuredZone || configuredZone.CapacityOverride < 0 || configuredZone.CapacityOverride > 10000 || configuredZone.InitialStockOverride < -1 || configuredZone.InitialStockOverride > 10000) { Print("[DDM] Invalid zone stock settings"); return; }
+    }
+    foreach (DDMProduct configured: m_Config.Products) {
+      if (!configured) { Print("[DDM] Missing catalog entry"); return; }
+      if (configured.Capacity < 1 || configured.Capacity > 10000 || configured.InitialStock < 0 || configured.InitialStock > configured.Capacity) { Print("[DDM] Invalid stock for " + configured.ClassName); return; }
+      if (configured.BaseBuy < 10 || configured.BaseBuy > 100000 || configured.SellPercent < 0 || configured.SellPercent > 95) { Print("[DDM] Invalid price settings for " + configured.ClassName); return; }
+      if (configured.MinBuy < 0 || configured.MinBuy > DDMProtocol.MAX_PRICE || configured.MaxBuy < 0 || configured.MaxBuy > DDMProtocol.MAX_PRICE) { Print("[DDM] Invalid price limits for " + configured.ClassName); return; }
+      if (m_Config.DynamicDemand) configured.Pricing = m_Config.Demand;
+      if (configured.BuyFloor() < 2 || configured.BuyFloor() > configured.BuyCeiling()) { Print("[DDM] Invalid price bounds for " + configured.ClassName); return; }
+    }
     if (!m_Config.Enabled && (!m_EditorAdmins || !m_EditorAdmins.SteamIDs || m_EditorAdmins.SteamIDs.Count() == 0)) { Print("[DDM] Configure a market zone or add an editor administrator"); return; }
     
     if (FileExist(JOURNAL) || FileExist(JOURNAL_STAGE)) { Print("[DDM] Pending trade requires manual reconciliation; market locked"); return; }
@@ -281,8 +297,6 @@ class DDMServer {
       m_Products.Insert(p.ClassName, p);
       p.Slots = 1;
       p.ReserveSpread = m_Config.DynamicDemand || m_Config.CommunityOrders;
-      if (m_Config.DynamicDemand) p.Pricing = m_Config.Demand;
-      if (p.BuyFloor() < 2 || p.BuyFloor() > p.BuyCeiling()) { Print("[DDM] Invalid price bounds for " + p.ClassName); return; }
       p.PriceHistory = new array<ref DDMPricePoint>();
       string key = p.Label + " " + p.ClassName + " " + p.Category;
       key.ToLower();
@@ -1536,15 +1550,26 @@ class DDMServer {
     }
   }
   
+  // Demand uses one global product capacity, not a per-zone average.
+  // Saturate only this pricing signal: excess stock must not make scarcity
+  // negative or invalidate saved scores. Legacy markets use ledger zone 0.
+  protected int DemandStock(DDMProduct product) {
+    int zones = 1;
+    if (m_Config.Zones) zones = Math.Max(1, m_Config.Zones.Count());
+    int stock = 0;
+    for (int zone = 0; zone < zones; zone++) {
+      stock += GetZoneStock(zone, product);
+      if (stock >= product.Capacity) return product.Capacity;
+    }
+    return stock;
+  }
+
   protected void ObserveTrade(DDMProduct product, string accountId, bool purchase) {
     if (!m_Config.DynamicDemand) return;
     DDMDemandStats stats = product.Stats;
     int now = DDMPrice.UtcMinute();
     Decay(stats, now);
-    int stock = 0;
-    if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-      foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
-    } else stock = product.Stock;
+    int stock = DemandStock(product);
     if (stock * 4 <= product.Capacity) {
       if (stats.ShortageSince <= 0) stats.ShortageSince = now;
     } else stats.ShortageSince = 0;
@@ -1604,10 +1629,7 @@ class DDMServer {
       DDMDemandStats stats = product.Stats;
       if (stats.Price > 0 && now - stats.PriceTime < cfg.PriceInterval) continue;
       Decay(stats, now);
-      int stock = 0;
-      if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-        foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
-      } else stock = product.Stock;
+      int stock = DemandStock(product);
       int scarcity = 100 - stock * 100 / product.Capacity;
       int activity = Math.Clamp(50 + (stats.RecentBuy - stats.RecentSell) * 50 / product.Capacity, 0, 100);
       int diversity = Math.Min(100, stats.Buyers.Count() * 20);
