@@ -440,11 +440,11 @@ FrameWidgetClass DDMRoot { position 0.031000 0.041000 size 0.938000 0.918000 hex
         TextWidgetClass SellAllEstimate { position 0.025000 0.548000 size 0.950000 0.417000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 14 "text halign" center "text valign" center color 0.909804 0.917647 0.929412 1 ignorepointer 1 }
        } }
       TextWidgetClass SellAllHint { position 0.039000 0.962000 size 0.920000 0.037000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 13 "text halign" left "text valign" center color 0.576471 0.607843 0.643137 1 ignorepointer 1 }
-      ButtonWidgetClass Buy { position 0.039000 0.793000 size 0.449000 0.066000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPrimary text ""
+      ButtonWidgetClass Buy { position 0.039000 0.793000 size 0.449000 0.066000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMPrimary text "" color 0.35 1 0.55 1
        {
         TextWidgetClass BuyLabel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Buy" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" center "text valign" center color 0.909804 0.917647 0.929412 1 ignorepointer 1 }
        } }
-      ButtonWidgetClass Sell { position 0.510000 0.793000 size 0.449000 0.066000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text ""
+      ButtonWidgetClass Sell { position 0.510000 0.793000 size 0.449000 0.066000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 style DDMFrame text "" color 1 0.35 0.35 1
        {
         TextWidgetClass SellLabel { position 0.000000 0.000000 size 1.000000 1.000000 hexactpos 0 vexactpos 0 hexactsize 0 vexactsize 0 text "Sell" font "gui/fonts/MetronBook" "exact text" 1 "exact text size" 17 "text halign" center "text valign" center color 0.909804 0.917647 0.929412 1 ignorepointer 1 }
        } }

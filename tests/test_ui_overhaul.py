@@ -16,7 +16,7 @@ class CatalogDensity(unittest.TestCase):
     def test_layout_palette_and_feed_hierarchy(self):
         # All explicit widget tints use design tokens, including the subdued rules.
         allowed = {"141618", "1C1F22", "25292D", "34393E", "3D4349",
-                   "E8EAED", "939BA4", "D5A15D", "3478C9"}
+                   "E8EAED", "939BA4", "D5A15D", "3478C9", "59FF8C", "FF5959"}
         for channels in re.findall(r"color ([.\d]+) ([.\d]+) ([.\d]+) 1\b", LAYOUT):
             rgb = "".join(f"{round(float(channel) * 255):02X}" for channel in channels)
             self.assertIn(rgb, allowed)

@@ -4,6 +4,27 @@
 
 **Development preview / source code only.** The project still requires exact-source compilation and dedicated-server runtime QA before production deployment. Back up player storage and the market profile before testing migrations. See [runtime checklist](tests/RUNTIME_CHECKLIST.md), [changelog](CHANGELOG.md) and [editor documentation](MARKET_EDITOR.md).
 
+## Build and install on a private test server
+
+1. Use a clean checkout, Python 3.11+ and DayZ Tools. Run the checks below. Stop the test server and back up its mission storage and entire market profile together.
+2. Build **only** the top-level `DDM_Market/` folder in Addon Builder or DayZ Mod Studio. Use prefix `DDM_Market`, pack-only mode, and include scripts, layouts, styles, imagesets, both EDDS scales, CSV and XML. The older `addons/DDM_Market/` copy was removed. Point any old build presets at the top-level folder.
+3. Place the PBO at `@DDM_Market/Addons/DDM_Market.pbo` with `mod.cpp` at the mod root. Use the **same build** on server and client via `-mod=@DDM_Market`. Follow your server's signature policy; never distribute private signing keys.
+4. Start once on a disposable profile, then stop. Review `$profile:DDM_Market/Config.json`, including zones, enabled products and balances. Validate actual class names on the target DayZ build. Set `Enabled` only after review. Restart, check script logs, then test a purchase, single sale and Sell all across a clean restart.
+5. Do not mix this 15-row build with a different UI/protocol branch. A packed PBO is not proof of Enforce compilation or persistent inventory correctness.
+
+## Recovery and validation
+
+A pending journal or its stage locks trading on startup. Stop the server, preserve the whole profile, logs and mission storage. Reconcile the affected account, stock and inventory together before reopening. Never infer a refund from an offline player's inventory, replay a purchase, or simply discard a journal. If necessary, restore a known consistent backup of both stores. JSON and the game database do not form one atomic transaction.
+
+```sh
+python verify_structure.py
+python tools/check_config.py examples/Config.json
+python tests/check_source.py
+python -m unittest discover -s tests
+```
+
+Host checks cover source contracts and offline models only. Use the [runtime checklist](tests/RUNTIME_CHECKLIST.md) for server acceptance. The [Lucide notices](tools/lucide/LICENSE.txt) cover the bundled icons, not the project's source. No new source license is granted here.
+
 ## Документація українською
 
 Незалежний торговий мод для DayZ, Enforce Script, без CF / Expansion. Вихідний код, не готовий PBO. Не встановлювати на production-сервер до exact-source compile та runtime QA.

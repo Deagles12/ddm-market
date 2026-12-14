@@ -126,7 +126,6 @@ class DDMMenu extends UIScriptedMenu {
 
 	protected ref map<string, ref array<string>> m_WeaponAttachmentSlots = new map<string, ref array<string>>();
 	protected bool m_ShowAttachments = true;
-	protected ref array<ref DDMRow> m_FullCatalog = new array<ref DDMRow>();
 	protected ref array<ref DDMRow> m_LocalFilteredRows = new array<ref DDMRow>();
 	protected bool m_LocalFilterActive = false;
 
@@ -468,10 +467,6 @@ class DDMMenu extends UIScriptedMenu {
 				}
 				if (m_Snapshot.Token > 0) m_Balance.SetText(m_Snapshot.Balance.ToString() + " CR");
 				else m_Balance.SetText("-- CR");
-				if (m_ReceivedFilter == "") {
-					m_FullCatalog.Clear();
-					foreach (DDMRow row: m_Snapshot.Rows) m_FullCatalog.Insert(row);
-				}
 			}
 			m_LocalFilterActive = false;
 			m_LocalFilteredRows.Clear();
@@ -853,10 +848,10 @@ class DDMMenu extends UIScriptedMenu {
 	}
 	protected void ApplyLocalFilter() {
 		m_LocalFilteredRows.Clear();
-		if (m_FullCatalog.Count() == 0) return;
+		if (!m_Snapshot || !m_Snapshot.Rows) return;
 		string filter = m_Filter;
 		filter.ToLower();
-		foreach (DDMRow row: m_FullCatalog) {
+		foreach (DDMRow row: m_Snapshot.Rows) {
 			if (m_FavoritesOnly && m_Favorites.Classes.Find(row.ClassName) == -1) continue;
 			if (filter != "") {
 				string search = row.Label + " " + row.ClassName + " " + row.Category;
@@ -1569,7 +1564,7 @@ class DDMMenu extends UIScriptedMenu {
 		if (wasTrying) { ShowPreview(className); MarkDetailDirty(); return; }
 		m_TryOnEntity = CreateLocalPreview("SurvivorM_Mirek");
 		if (!m_TryOnEntity) { ShowPreview(className); return; }
-		if (!m_TryOnEntity.GetInventory().CreateAttachment(className)) { ShowPreview(className); return; }
+		if (!m_TryOnEntity.GetInventory() || !m_TryOnEntity.GetInventory().CreateAttachment(className)) { ShowPreview(className); return; }
 		m_TryOnMode = true;
 		m_TryOnClass = className;
 		m_Preview.SetItem(m_TryOnEntity);
