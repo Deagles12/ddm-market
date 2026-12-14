@@ -5,3 +5,14 @@ __pycache__/
 *.biprivatekey
 *.rpt
 *.bak
+
+# Local credentials and runtime data
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+*.sqlite
+*.sqlite3
+*.log
