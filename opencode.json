@@ -38,8 +38,7 @@
   },
   "skills": {
     "paths": [
-      ".opencode/skills",
-      "C:\\Users\\npidv\\.agents\\skills"
+      ".opencode/skills"
     ]
   }
 }
