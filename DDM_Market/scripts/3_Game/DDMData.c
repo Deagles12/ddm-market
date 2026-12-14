@@ -11,7 +11,7 @@ class DDMProtocol {
 	static const int SELL_ALL = 6;
 	static const int MAX_SELL_ALL = 100;
 	static const int MAX_CART = 8;
-	static const int MAX_ROWS = 15;
+	static const int MAX_ROWS = 24;
 	static const int MAX_CATEGORIES = 64;
 	static const int MAX_PRODUCTS = 10000;
 	static const int MAX_HISTORY = 12;

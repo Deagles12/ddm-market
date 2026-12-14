@@ -1,13 +1,13 @@
 // One server page, reflowed locally. All positions are relative to TradePanel.
 class DDMCatalogGrid {
-	static const float GRID_LEFT = 0.148;
-	static const float GRID_TOP = 0.209;
-	static const float GRID_WIDTH = 0.535;
-	static const float COLUMN_GAP = 0.006;
-	static const float ROW_GAP = 0.009;
-	static const float GRID_HEIGHT = 0.534;
-	static const float FIVE_COLUMNS_AT = 900.0;
-	static const float SIX_COLUMNS_AT = 1210.0;
+	static const float GRID_LEFT = 0.146;
+	static const float GRID_TOP = 0.165;
+	static const float GRID_WIDTH = 0.578;
+	static const float COLUMN_GAP = 0.004;
+	static const float ROW_GAP = 0.007;
+	static const float GRID_HEIGHT = 0.593;
+	static const float FIVE_COLUMNS_AT = 820.0;
+	static const float SIX_COLUMNS_AT = 1000.0;
 
 	protected Widget m_Surface;
 	protected Widget m_Prev;
@@ -50,7 +50,7 @@ class DDMCatalogGrid {
 		float pageTop = GRID_TOP + GRID_HEIGHT + 0.014;
 		if (m_Prev) m_Prev.SetPos(GRID_LEFT, pageTop);
 		if (m_Page) m_Page.SetPos(0.202, pageTop);
-		if (m_Next) m_Next.SetPos(0.637, pageTop);
+		if (m_Next) m_Next.SetPos(GRID_LEFT + GRID_WIDTH - 0.046, pageTop);
 	}
 
 	static void PaintStock(TextWidget stock, DDMRow product, bool inventory) {
@@ -58,17 +58,17 @@ class DDMCatalogGrid {
 		string description;
 		int color = DDMTheme.SECONDARY_TEXT;
 		if (inventory) {
-			description = product.Owned.ToString() + " owned";
+			description = "x" + product.Owned.ToString();
 			if (product.Sellable < 1) color = DDMTheme.SECONDARY_TEXT;
 		} else if (product.Stock <= 0) {
-			description = "Sold out";
+			description = "x0";
 			color = DDMTheme.PRIMARY_TEXT;
 		} else if (!product.CanBuy) {
-			description = "No offer";
-			if (product.CanSell) description = "Sell only";
+			description = "-";
+			if (product.CanSell) description = "Sell";
 			color = DDMTheme.SECONDARY_TEXT;
 		} else {
-			description = "Stock " + product.Stock.ToString();
+			description = "x" + product.Stock.ToString();
 		}
 		stock.SetText(description);
 		stock.SetColor(color);

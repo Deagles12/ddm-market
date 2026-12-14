@@ -1,4 +1,4 @@
-"""Build transparent DDM Market atlases from vendored Lucide vectors. No network calls."""
+"""Build market atlases from market_icons.png. Regenerate it with node tools/market_icons.cjs."""
 import argparse
 import hashlib
 import io
@@ -63,12 +63,11 @@ def render_sources():
 
 def rasterize(multiplier):
     texture = Image.new("RGBA", (256*multiplier, 256*multiplier), (255,255,255,0))
-    for index, asset in enumerate(SLOTS.values()):
-        # Use neutral white RGB beneath alpha; DayZ ImageWidget.SetColor is the final tint.
-        path = ART / "png" / "256" / (asset+".png")
-        with Image.open(path) as source:
-            step = SIZE*multiplier
-            mask = source.getchannel("A").resize((step,step), Image.Resampling.LANCZOS)
+    sheet = Image.open(ROOT / "tools" / "market_icons.png").getchannel("A")
+    step = SIZE * multiplier
+    for index in range(len(SLOTS)):
+        x, y = index % 8 * 128, index // 8 * 128
+        mask = sheet.crop((x, y, x+128, y+128)).resize((step, step), Image.Resampling.LANCZOS)
         cell = Image.new("RGBA", (step,step), (255,255,255,0))
         cell.putalpha(mask)
         texture.paste(cell, (index%8*step,index//8*step))
