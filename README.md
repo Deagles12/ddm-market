@@ -1,5 +1,14 @@
 # DDM Market
 
+
+## Build and verification
+
+- Build from the single top-level `DDM_Market/` source directory. The old `addons/DDM_Market/` tree is obsolete. Use PBO prefix `DDM_Market`; include both icon scales, layouts, inputs, configuration and scripts.
+- Run `python verify_structure.py`, `python tests/check_source.py`, and `python -m unittest discover -s tests`. On Windows, select a writable local TMP / TEMP for tests that exercise ledger migration.
+- Use `python tools/check_config.py examples/Config.json` before deployment. Valid existing pricing and the 24-row v2 protocol remain the baseline. An unresolved settlement requires manual recovery; do not delete its journal as a workaround.
+- A packaged PBO and a static MCP audit are not an Enforce compile or a verified game session. The in-game acceptance gate is the required client/server mod set, ordinary purchases and sales, preview rendering and persistence after a clean restart on a controlled test profile.
+
+
 **Standalone dynamic trading and economy mod for DayZ (Enforce Script).** No CF or Expansion dependency is required by the mod itself. Features include dynamic pricing, stock management, trader configuration, transaction recovery, inventory-aware selling, community orders and an in-game editor.
 
 **Development preview / source code only.** The project still requires exact-source compilation and dedicated-server runtime QA before production deployment. Back up player storage and the market profile before testing migrations. See [runtime checklist](tests/RUNTIME_CHECKLIST.md), [changelog](CHANGELOG.md) and [editor documentation](MARKET_EDITOR.md).
