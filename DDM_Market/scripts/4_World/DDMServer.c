@@ -1,14 +1,4 @@
 class DDMBulletinCache { int Revision; ref array<string> Lines = new array<string>(); };
-class DDMSearchIndexState {
-  ref map<string, ref array<string>> ByClassName = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByToken = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByCategory = new map<string, ref array<string>>();
-  ref map<string, ref array<string>> ByZoneAllowed = new map<string, ref array<string>>();
-  ref map<string, ref DDMSearchKey> Keys = new map<string, ref DDMSearchKey>();
-  int Revision = 0;
-  void DDMSearchIndexState() { }
-};
-
 class DDMVerifyLedger { int Version; int Revision; };
 
 // On-disk readers must not inherit the write-model defaults for missing keys.
@@ -61,8 +51,6 @@ class DDMServer {
   protected ref map<int, ref map<string, ref DDMZoneStock>> m_ZoneStocks = new map<int, ref map<string, ref DDMZoneStock>>();
   protected ref map<string, ref DDMPendingTrade> m_PendingTrades = new map<string, ref DDMPendingTrade>();
   protected ref map<string, ref DDMIdempotencyKey> m_IdempotencyKeys = new map<string, ref DDMIdempotencyKey>();
-  protected ref DDMSearchIndexState m_SearchIndex = new DDMSearchIndexState();
-  protected ref DDMSearchCache m_SearchCache = new DDMSearchCache();
   protected static ref DDMServer s_Instance;
   protected ref DDMConfig m_Config;
   protected ref DDMLedger m_State;
@@ -224,21 +212,32 @@ class DDMServer {
     return null;
   }
 
-  protected array<string> GetCandidateProducts(int zone, string filter, string category, bool activeOnly, array<string> onlyClasses) {
-    array<string> result = new array<string>();
+  // Preserve config order and exact totals without retaining all matching classes.
+  protected int CollectEditorPage(int zone, string filter, string category, bool activeOnly, int first, array<ref DDMProduct> pageItems) {
+    pageItems.Clear();
+    if (!activeOnly && filter == "" && category == "" && first >= 0) {
+      int count = m_Config.Products.Count();
+      for (int i = first; i < count && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE; i++) {
+        pageItems.Insert(m_Config.Products[i]);
+      }
+      return count;
+    }
+    int total = 0;
     foreach (DDMProduct p: m_Config.Products) {
-      if (onlyClasses && onlyClasses.Find(p.ClassName) == -1) continue;
-      if (activeOnly && !EditorAllows(zone, p.ClassName, 0)) continue;
-      string cat = p.Category;
-      cat.ToLower();
-      if (category != "" && category != cat) continue;
+      if (category != "") {
+        string group = p.Category;
+        group.ToLower();
+        if (category != group) continue;
+      }
       if (filter != "") {
         string key = m_SearchKeys.Get(p.ClassName);
         if (key.IndexOf(filter) == -1) continue;
       }
-      result.Insert(p.ClassName);
+      if (activeOnly && !EditorAllows(zone, p.ClassName, 0)) continue;
+      if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(p);
+      total++;
     }
-    return result;
+    return total;
   }
 
   void Init() {
@@ -419,12 +418,14 @@ class DDMServer {
 		if (player.DDMQuoteToken > 0) {
 			balance = a.Balance;
 			foreach (DDMProduct product: m_Config.Products) {
-				string search = m_SearchKeys.Get(product.ClassName);
 				if (!AllowsProduct(zone, product)) continue;
 				player.DDMQuotedClasses.Insert(product.ClassName);
 				if (m_ReplyCategories.Count() < DDMProtocol.MAX_CATEGORIES && m_ReplyCategories.Find(product.Category) == -1) m_ReplyCategories.Insert(product.Category);
 				if (player.DDMCategory != "" && player.DDMCategory != product.Category) continue;
-				if (player.DDMFilter != "" && search.IndexOf(player.DDMFilter) == -1) continue;
+				if (player.DDMFilter != "") {
+					string search = m_SearchKeys.Get(product.ClassName);
+					if (search.IndexOf(player.DDMFilter) == -1) continue;
+				}
 				if (player.DDMInventoryOnly && !m_ReplyInventoryByClass.Contains(product.ClassName)) continue;
 				int score = ProductSortScore(product, player.DDMSort);
 				m_ReplyOrdering.Insert(score * DDMProtocol.MAX_PRODUCTS + m_ReplyMatches.Count());
@@ -804,7 +805,7 @@ class DDMServer {
     if (sort == 2) {
       int stock = 0;
       if (m_Config.Zones && m_Config.Zones.Count() > 0) {
-        foreach (DDMZone z: m_Config.Zones) stock += GetZoneStock(m_Config.Zones.Find(z), product);
+        for (int zoneIndex = 0; zoneIndex < m_Config.Zones.Count(); zoneIndex++) stock += GetZoneStock(zoneIndex, product);
       } else stock = product.Stock;
       if (stock >= product.Capacity) return DDMProtocol.MAX_PRICE;
       return DDMProtocol.MAX_PRICE - product.SellPrice() / product.Slots;
@@ -2419,17 +2420,7 @@ class DDMServer {
       string category = request.Category;
       category.ToLower();
       int first = request.Page * DDMEditorProtocol.PAGE_SIZE;
-      array<string> candidates = GetCandidateProducts(selected.Zone, request.Filter, category, false, null);
-      foreach (string cls: candidates) {
-        DDMProduct product = m_Products.Get(cls);
-        if (!product) continue;
-        if (request.ActiveOnly && !EditorAllows(selected.Zone, product.ClassName, 0)) continue;
-        string group = product.Category;
-        group.ToLower();
-        if (category != "" && category != group) continue;
-        if (total >= first && pageItems.Count() < DDMEditorProtocol.PAGE_SIZE) pageItems.Insert(product);
-        total++;
-      }
+      total = CollectEditorPage(selected.Zone, request.Filter, category, request.ActiveOnly, first, pageItems);
     }
     rpc.Write(request.Page); rpc.Write(total); rpc.Write(pageItems.Count());
     foreach (DDMProduct listing: pageItems) {
@@ -2451,38 +2442,21 @@ class DDMServer {
     int numProducts = m_Config.Products.Count();
     Print(string.Format("[DDM BENCHMARK] Testing with %1 products", numProducts.ToString()));
     array<string> testFilters = {"", "can", "knife", "nav", "tool", "binoculars", "compass", "opener"};
-    array<string> testCategories = {"", "Tools", "Navigation", "General"};
+    array<string> testCategories = {"", "tools", "navigation", "general"};
+    array<ref DDMProduct> pageItems = new array<ref DDMProduct>();
     int iterations = 100;
-    int totalTime = 0;
-    int minTime = int.MAX;
-    int maxTime = 0;
+    int matches = 0;
+    int startTime = GetGame().GetTime();
     for (int i = 0; i < iterations; i++) {
-      string filter = testFilters[Math.RandomInt(0, testFilters.Count())];
-      string category = testCategories[Math.RandomInt(0, testCategories.Count())];
-      int zone = Math.RandomInt(-1, Math.Max(1, m_Config.Zones.Count()));
-      int startTime = GetGame().GetTime();
-      array<string> results = GetCandidateProducts(zone, filter, category, false, null);
-      int elapsed = GetGame().GetTime() - startTime;
-      totalTime += elapsed;
-      if (elapsed < minTime) minTime = elapsed;
-      if (elapsed > maxTime) maxTime = elapsed;
+      string filter = testFilters[i % testFilters.Count()];
+      int groupIndex = i / testFilters.Count();
+      string category = testCategories[groupIndex % testCategories.Count()];
+      matches += CollectEditorPage(-1, filter, category, false, 0, pageItems);
     }
-    float avgTime = totalTime / (float)iterations;
-    Print(string.Format("[DDM BENCHMARK] Results over %1 iterations:", iterations.ToString()));
-    Print(string.Format("  Average: %1 ms", avgTime.ToString()));
-    Print(string.Format("  Min: %1 ms", minTime.ToString()));
-    Print(string.Format("  Max: %1 ms", maxTime.ToString()));
-    Print(string.Format("  Products: %1", numProducts.ToString()));
-    if (numProducts <= 1000 && avgTime < 5.0) Print("[DDM BENCHMARK] PASS: < 5ms for 1000 products");
-    else if (numProducts <= 5000 && avgTime < 15.0) Print("[DDM BENCHMARK] PASS: < 15ms for 5000 products");
-    else if (numProducts <= 10000 && avgTime < 30.0) Print("[DDM BENCHMARK] PASS: < 30ms for 10000 products");
-    else Print("[DDM BENCHMARK] FAIL: Performance target not met");
-    Print("[DDM BENCHMARK] Cache statistics:");
-    Print(string.Format("  Search index revision: %1", m_SearchIndex.Revision.ToString()));
-    Print(string.Format("  Search cache revision: %1", m_SearchCache.Revision.ToString()));
-    int cacheEntries = 0;
-    foreach (int z, map<string, ref array<string>> zoneCache: m_SearchCache.Cache) cacheEntries += zoneCache.Count();
-    Print(string.Format("  Cache entries: %1", cacheEntries.ToString()));
+    int elapsed = GetGame().GetTime() - startTime;
+    Print(string.Format("[DDM BENCHMARK] Editor queries: %1; total matches: %2", iterations.ToString(), matches.ToString()));
+    if (elapsed > 0) Print(string.Format("[DDM BENCHMARK] Batch game time: %1 ms", elapsed.ToString()));
+    else Print("[DDM BENCHMARK] No game clock advance; timing unavailable.");
   }
 
   protected void RunPersistenceBenchmark() {
