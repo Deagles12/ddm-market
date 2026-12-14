@@ -59,6 +59,7 @@ class DDMServer {
   protected ref DDMPersistenceMetrics m_Metrics = new DDMPersistenceMetrics();
   protected bool m_Ready;
   protected int m_Token;
+  protected int m_LastRequestSweep;
   protected int m_CategoriesRev;
   protected int m_BulletinRev;
   protected int m_OrdersRev;
@@ -162,7 +163,17 @@ class DDMServer {
   }
 
   protected void MarkIdempotent(string key) {
-    DDMIdempotencyKey k = new DDMIdempotencyKey(key, 1, GetGame().GetTime() + IDEMPOTENCY_TTL);
+    int now = GetGame().GetTime();
+    // Snapshot keys first: never mutate a map while enumerating it.
+    if (now - m_LastRequestSweep >= 60000) {
+      m_LastRequestSweep = now;
+      array<string> expiredKeys = new array<string>();
+      foreach (string priorKey, DDMIdempotencyKey prior: m_IdempotencyKeys) {
+        if (!prior || prior.Expires <= now) expiredKeys.Insert(priorKey);
+      }
+      foreach (string expiredKey: expiredKeys) m_IdempotencyKeys.Remove(expiredKey);
+    }
+    DDMIdempotencyKey k = new DDMIdempotencyKey(key, 1, now + IDEMPOTENCY_TTL);
     m_IdempotencyKeys.Set(key, k);
   }
 
@@ -200,16 +211,6 @@ class DDMServer {
   protected void ClearPendingTrade(string playerId) {
     m_PendingTrades.Remove(playerId);
     if (m_State && m_State.Pending == playerId) m_State.Pending = "";
-  }
-
-  protected PlayerBase GetPlayerByIdentity(string playerId) {
-    array<Man> players = new array<Man>();
-    GetGame().GetPlayers(players);
-    foreach (Man man: players) {
-      PlayerBase pb = PlayerBase.Cast(man);
-      if (pb && pb.GetIdentity() && pb.GetIdentity().GetId() == playerId) return pb;
-    }
-    return null;
   }
 
   // Preserve config order and exact totals without retaining all matching classes.
@@ -514,6 +515,7 @@ class DDMServer {
       int stock = GetZoneStock(zone, p);
       if (count >= stock) { Reply(player, a, "Basket exceeds stock."); return; }
       int price = EditorBuyPrice(zone, p, stock - count);
+      if (price < 1 || price > a.Balance - total) { Reply(player, a, "Invalid or unaffordable basket."); return; }
       planned.Set(cls, count + 1); prices.Insert(price); total += price;
       entry += " | " + cls + ":" + price.ToString();
     }
@@ -693,6 +695,7 @@ class DDMServer {
       if (!candidate || nextStock > EditorCapacity(zone, product)) { Reply(player, account, "Selected loot changed or cannot be sold safely."); return; }
       int price = EditorSellPrice(zone, product, nextStock);
       if (price < 1) { Reply(player, account, "No sale value."); return; }
+      if (price > DDMProtocol.MAX_MONEY - account.Balance - total) { Reply(player, account, "Wallet limit; reduce selected items."); return; }
       planned.Set(cls, planned.Get(cls) + 1); total += price; selected.Insert(candidate); prices.Insert(price);
     }
     if (total <= 0) { Reply(player, account, "Nothing to sell."); return; }
@@ -746,6 +749,15 @@ class DDMServer {
 
   protected void StartBulkSale(PlayerBase player, DDMAccount account, int zone, array<ItemBase> selected, array<string> classes, array<int> prices) {
     if (!selected || !classes || !prices || selected.Count() < 1 || selected.Count() > DDMProtocol.MAX_SELL_ALL || selected.Count() != classes.Count() || selected.Count() != prices.Count()) { Reply(player, account, "Invalid sale plan."); return; }
+    int walletRoom = DDMProtocol.MAX_MONEY - account.Balance;
+    for (int saleIndex = 0; saleIndex < selected.Count(); saleIndex++) {
+      ItemBase planned = selected[saleIndex];
+      if (!planned || selected.Find(planned) != saleIndex || planned.GetType() != classes[saleIndex] || prices[saleIndex] < 1 || prices[saleIndex] > walletRoom) {
+        Reply(player, account, "Sale plan changed. Refresh the quote.");
+        return;
+      }
+      walletRoom -= prices[saleIndex];
+    }
     string entryText = "BULK SELL | " + account.Id + " | " + selected.Count().ToString(); if (!BeginEntry(entryText, account.Id)) { Reply(player, null, "Storage error."); return; }
     m_BulkItems = selected;
     m_BulkClasses = classes;
@@ -1318,13 +1330,22 @@ class DDMServer {
     if (!JsonFileLoader<DDMJournal>.LoadFile(JOURNAL_STAGE, verify, error) || !verify || verify.Entry != journal.Entry || verify.Revision != journal.Revision) {
       m_Ready = false; Print("[DDM] JOURNAL STAGE VERIFY FAILURE: " + error); DeleteFile(JOURNAL_STAGE); return false;
     }
-    if (FileExist(JOURNAL) && !DeleteFile(JOURNAL)) { m_Ready = false; Print("[DDM] Failed to replace journal"); DeleteFile(JOURNAL_STAGE); return false; }
-    if (!CopyFile(JOURNAL_STAGE, JOURNAL)) { m_Ready = false; Print("[DDM] Failed to promote staged journal"); DeleteFile(JOURNAL_STAGE); return false; }
+    if (FileExist(JOURNAL)) { m_Ready = false; Print("[DDM] Existing journal; market locked"); return false; }
+    if (!CopyFile(JOURNAL_STAGE, JOURNAL)) { m_Ready = false; Print("[DDM] Failed to promote staged journal"); return false; }
+    DDMJournal promoted = new DDMJournal();
+    if (!JsonFileLoader<DDMJournal>.LoadFile(JOURNAL, promoted, error) || !promoted || promoted.Entry != entry || promoted.Revision != journal.Revision) {
+      m_Ready = false;
+      Print("[DDM] Journal promotion verification failed; market locked");
+      return false;
+    }
     DeleteFile(JOURNAL_STAGE);
     return true;
   }
 
   protected bool FlushWrites() {
+    m_FlushScheduled = false;
+    // Finish/Cancel flush synchronously after clearing the pending owner.
+    if (HasAnyPendingTrade()) return false;
     if (!m_DirtyHot && !m_DirtyCold) return true;
     m_Metrics.WriteQueueDepth++;
     
@@ -1335,7 +1356,6 @@ class DDMServer {
     m_Metrics.WriteQueueDepth--;
     m_Metrics.LastSaveTime = GetGame().GetTime();
     m_LastFlushTime = GetGame().GetTime();
-    m_FlushScheduled = false;
     
     if (!success) {
       m_Metrics.FailedWrites++;
@@ -1368,70 +1388,6 @@ class DDMServer {
     if (!m_DirtyHot && !m_DirtyCold) return true;
     GetGame().GetCallQueue(CALL_CATEGORY_SYSTEM).Remove(FlushWrites);
     return FlushWrites();
-  }
-
-  protected bool RecoverPendingTrades() {
-    if (!FileExist(JOURNAL) && !FileExist(JOURNAL_STAGE)) return true;
-    
-    string error;
-    DDMJournal journal = new DDMJournal();
-    string loadPath = JOURNAL;
-    if (FileExist(JOURNAL_STAGE)) {
-      Print("[DDM] RECOVERY: Found staged journal, verifying");
-      loadPath = JOURNAL_STAGE;
-    }
-    
-    if (!JsonFileLoader<DDMJournal>.LoadFile(loadPath, journal, error)) {
-      Print("[DDM] Failed to load pending journal: " + error);
-      return false;
-    }
-    if (!journal || journal.Entry == "") {
-      if (loadPath == JOURNAL_STAGE) DeleteFile(JOURNAL_STAGE);
-      return true;
-    }
-    Print("[DDM] RECOVERY: Found pending journal entry: " + journal.Entry);
-    
-    array<string> parts = new array<string>();
-    journal.Entry.Split(" | ", parts);
-    if (parts.Count() < 4) {
-      Print("[DDM] RECOVERY: Malformed pending entry, clearing");
-      return ClearJournal();
-    }
-    
-    string op = parts[0];
-    string playerId = parts[1];
-    string productClass = parts[2];
-    int price = parts[3].ToInt();
-    
-    DDMAccount account = m_Accounts.Get(playerId);
-    DDMProduct product = FindProduct(productClass);
-    
-    if (!account || !product) {
-      Print("[DDM] RECOVERY: Account or product not found, clearing pending");
-      return ClearJournal();
-    }
-    
-    if (op == "BUY" || op == "CART") {
-      array<EntityAI> entries = new array<EntityAI>();
-      PlayerBase player = GetPlayerByIdentity(playerId);
-      if (player) player.GetInventory().EnumerateInventory(InventoryTraversalType.LEVELORDER, entries);
-      bool hasItem = false;
-      foreach (EntityAI entry: entries) {
-        ItemBase item = ItemBase.Cast(entry);
-        if (item && item.GetType() == productClass) { hasItem = true; break; }
-      }
-      if (!hasItem) {
-        Print("[DDM] RECOVERY: Player " + playerId + " does not have " + productClass + ", refunding " + price);
-        account.Balance += price;
-        MarkHotDirty();
-      } else {
-        Print("[DDM] RECOVERY: Player " + playerId + " already has " + productClass + ", trade committed");
-      }
-    } else if (op == "SELL" || op == "BULK SELL") {
-      Print("[DDM] RECOVERY: SELL operation - verifying inventory state for " + playerId);
-    }
-    
-    return ClearJournal();
   }
 
   protected bool ClearJournal() {
@@ -1493,6 +1449,12 @@ class DDMServer {
 
 
   protected bool BeginEntry(string entry, string playerId) {
+    if (!m_Ready || HasAnyPendingTrade()) return false;
+    if (FileExist(JOURNAL) || FileExist(JOURNAL_STAGE)) {
+      m_Ready = false;
+      Print("[DDM] Unresolved journal before transaction; market locked");
+      return false;
+    }
     if (m_State.Revision >= MAX_REVISION) return false;
     if (playerId == "") { Print("[DDM] BeginEntry called without playerId"); return false; }
     DDMPendingTrade trade = new DDMPendingTrade();
@@ -1516,10 +1478,14 @@ class DDMServer {
     return BeginEntry(string.Format("%1 | %2 | %3 | %4 | rev %5", op, a.Id, p.ClassName, price, m_State.Revision), a.Id);
   }
 
+  protected bool PendingMatches(string playerId, DDMPendingTrade trade) {
+    return m_Ready && trade && trade.PlayerId == playerId && m_State.Pending == playerId && trade.Revision == m_State.Revision && FileExist(JOURNAL);
+  }
+
   protected bool Finish(string playerId) {
     if (playerId == "") { Print("[DDM] Finish called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    if (!PendingMatches(playerId, trade)) { m_Ready = false; Print("[DDM] Pending trade mismatch; market locked"); return false; }
     string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     m_State.Revision++;
@@ -1533,7 +1499,7 @@ class DDMServer {
   protected bool Cancel(string playerId) {
     if (playerId == "") { Print("[DDM] Cancel called without playerId"); return false; }
     DDMPendingTrade trade = GetPendingTrade(playerId);
-    if (!trade) { m_Ready = false; Print("[DDM] Missing pending trade; market locked"); return false; }
+    if (!PendingMatches(playerId, trade)) { m_Ready = false; Print("[DDM] Pending trade mismatch; market locked"); return false; }
     string entry = string.Format("%1 | %2 | %3 | %4 | rev %5", trade.Operation, trade.PlayerId, trade.ProductClass, trade.Price, trade.Revision);
     ClearPendingTrade(playerId);
     Print("[DDM] CANCEL " + entry);
