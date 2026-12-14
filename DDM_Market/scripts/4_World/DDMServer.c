@@ -58,6 +58,7 @@ class DDMServer {
   protected ref DDMLedgerCold m_StateCold;
   protected ref DDMPersistenceMetrics m_Metrics = new DDMPersistenceMetrics();
   protected bool m_Ready;
+  protected int m_LedgerZoneCount;
   protected int m_Token;
   protected int m_LastRequestSweep;
   protected int m_CategoriesRev;
@@ -285,6 +286,9 @@ class DDMServer {
     m_StateHot = new DDMLedgerHot();
     m_StateCold = new DDMLedgerCold();
     
+    // Runtime editor traders are registered later and do not add ledger rows.
+    if (!m_Config.Products || !m_Config.Zones) return;
+    m_LedgerZoneCount = Math.Max(1, m_Config.Zones.Count());
     if (!LoadLedger()) { Print("[DDM] Ledger load failed; market locked"); return; }
     
     if (!m_State.Orders) m_State.Orders = new array<ref DDMOrder>();
@@ -1071,7 +1075,7 @@ class DDMServer {
         Print("[DDM] Legacy ledger is unreadable; refusing to initialize a new ledger");
         return false;
       }
-      if (!NormalizeLegacyForSplit(legacy)) {
+      if (legacy.Pending != "" || !NormalizeLegacyForSplit(legacy)) {
         Print("[DDM] Legacy ledger needs offline migration; review tools/migrate_ledger.py");
         return false;
       }
@@ -1134,7 +1138,7 @@ class DDMServer {
     string error;
     DDMReadLedgerHot hot = new DDMReadLedgerHot();
     DDMReadLedgerCold cold = new DDMReadLedgerCold();
-    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot) || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString()) || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT, hot, error) || !VerifyLedgerHot(hot) || hot.Pending != "" || hot.Checksum != ComputeChecksum("hot" + hot.Revision.ToString()) || !JsonFileLoader<DDMReadLedgerCold>.LoadFile(STATE_COLD, cold, error) || !VerifyLedgerCold(cold)) {
       Print("[DDM] Split ledger incomplete or invalid; market locked. No legacy or backup restore");
       return false;
     }
@@ -1163,8 +1167,33 @@ class DDMServer {
     if (ledger.Version != 4) return false;
     if (ledger.Revision < 1 || ledger.Revision > MAX_REVISION) return false;
     if (!ledger.Accounts || !ledger.ZoneStocks || !ledger.DemandStats) return false;
-    int expectedStockEntries = m_Config.Products.Count() * Math.Max(1, m_Config.Zones.Count());
+    int expectedStockEntries = m_Config.Products.Count() * m_LedgerZoneCount;
     if (ledger.ZoneStocks.Count() != expectedStockEntries) return false;
+    map<string, bool> accountIds = new map<string, bool>();
+    foreach (DDMAccount account: ledger.Accounts) {
+      if (!account || account.Id == "" || account.Balance < 0 || account.Balance > DDMProtocol.MAX_MONEY || accountIds.Contains(account.Id)) return false;
+      accountIds.Insert(account.Id, true);
+    }
+    // These checks also run at startup, before the live indexes exist.
+    map<string, int> capacities = new map<string, int>();
+    foreach (DDMProduct product: m_Config.Products) {
+      if (!product || product.ClassName == "" || capacities.Contains(product.ClassName)) return false;
+      capacities.Insert(product.ClassName, product.Capacity);
+    }
+    map<string, bool> stockKeys = new map<string, bool>();
+    foreach (DDMZoneStock stock: ledger.ZoneStocks) {
+      if (!stock || stock.ZoneIndex < 0 || stock.ZoneIndex >= m_LedgerZoneCount || !capacities.Contains(stock.ClassName)) return false;
+      int capacity = capacities.Get(stock.ClassName);
+      if (stock.ZoneIndex < m_Config.Zones.Count()) {
+        DDMZone configuredZone = m_Config.Zones[stock.ZoneIndex];
+        if (!configuredZone) return false;
+        if (configuredZone.CapacityOverride > 0) capacity = configuredZone.CapacityOverride;
+      }
+      if (stock.Count < 0 || stock.Count > capacity) return false;
+      string stockKey = stock.ZoneIndex.ToString() + ":" + stock.ClassName;
+      if (stockKeys.Contains(stockKey)) return false;
+      stockKeys.Insert(stockKey, true);
+    }
     return true;
   }
 
@@ -1256,8 +1285,8 @@ class DDMServer {
     if (!JsonFileLoader<DDMLedgerHot>.SaveFile(STATE_HOT_STAGE, m_StateHot, error)) {
       m_Ready = false; Print("[DDM] HOT LEDGER STAGE SAVE FAILURE: " + error); DeleteFile(STATE_HOT_STAGE); return false;
     }
-    DDMLedgerHot verify = new DDMLedgerHot();
-    if (!JsonFileLoader<DDMLedgerHot>.LoadFile(STATE_HOT_STAGE, verify, error) || !verify || verify.Version != m_StateHot.Version || verify.Revision != m_StateHot.Revision || verify.Checksum != m_StateHot.Checksum) {
+    DDMReadLedgerHot verify = new DDMReadLedgerHot();
+    if (!JsonFileLoader<DDMReadLedgerHot>.LoadFile(STATE_HOT_STAGE, verify, error) || !VerifyLedgerHot(verify) || verify.Pending != m_StateHot.Pending || verify.Version != m_StateHot.Version || verify.Revision != m_StateHot.Revision || verify.Checksum != m_StateHot.Checksum) {
       m_Ready = false; Print("[DDM] HOT LEDGER STAGE VERIFY FAILURE: " + error); DeleteFile(STATE_HOT_STAGE); return false;
     }
     if (!PromoteStaged(STATE_HOT_STAGE, STATE_HOT, BACKUP_HOT)) {
@@ -2246,7 +2275,7 @@ class DDMServer {
     if (!JsonFileLoader<DDMEditorItems>.SaveFile(EDITOR_ITEMS, catalog, error)) { m_Ready = false; return false; }
     m_Config.Products.Insert(product);
     m_Products.Insert(cls, product);
-    int numZones = Math.Max(1, m_Config.Zones.Count());
+    int numZones = m_LedgerZoneCount;
     for (int zoneIndex = 0; zoneIndex < numZones; zoneIndex++) {
       int zoneInitial = initial;
       int zoneCapacity = capacity;

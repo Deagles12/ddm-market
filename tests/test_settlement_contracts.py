@@ -60,3 +60,35 @@ class SettlementContracts(unittest.TestCase):
         self.assertNotIn("ScheduleFlush();", flush)
         self.assertIn("m_Metrics.FailedWrites++", flush)
         self.assertLess(schedule.index("if (!m_Ready"), schedule.index("CallLater(FlushWrites"))
+
+    def test_startup_rejects_orphan_pending_before_publication(self):
+        load = SERVER.split("protected bool LoadLedger()")[1].split("protected bool HasSplitLedgerEvidence()")[0]
+        self.assertLess(load.index('legacy.Pending != ""'), load.index("EnsureSplitLedgerMarker()"))
+        active = SERVER.split("protected bool LoadActiveSplitLedger()")[1].split("protected bool VerifyLedgerHot(")[0]
+        self.assertLess(active.index('hot.Pending != ""'), active.index("m_StateHot = hot"))
+
+    def test_stage_checks_rows_and_matching_owner_before_promotion(self):
+        save = SERVER.split("protected bool SaveHot()")[1].split("protected bool SaveCold()")[0]
+        self.assertIn("DDMReadLedgerHot verify", save)
+        for check in ("VerifyLedgerHot(verify)", "verify.Pending != m_StateHot.Pending"):
+            self.assertLess(save.index(check), save.index("PromoteStaged("))
+
+    def test_shared_hot_validation_uses_catalog_not_unbuilt_indexes(self):
+        body = SERVER.split("protected bool VerifyLedgerHot(")[1].split("protected bool VerifyLedgerCold(")[0]
+        self.assertNotIn("ledger.Pending", body)
+        self.assertNotIn("m_Products.", body)
+        for check in ("!account", 'account.Id == ""', "account.Balance < 0", "account.Balance > DDMProtocol.MAX_MONEY",
+                      "accountIds.Contains(account.Id)", "!stock", "stock.ZoneIndex < 0", "stock.ZoneIndex >= m_LedgerZoneCount",
+                      "stock.Count < 0", "stock.Count > capacity", "capacities.Contains(stock.ClassName)",
+                      "stockKeys.Contains(stockKey)", "CapacityOverride"):
+            self.assertIn(check, body)
+        self.assertNotIn("stock.Count <= 0", body)
+        self.assertNotIn("account.Balance <= 0", body)
+
+    def test_ledger_zone_count_precedes_runtime_trader_registration(self):
+        init = SERVER.split("void Init()")[1].split("m_Ready = true")[0]
+        self.assertLess(init.index("m_LedgerZoneCount ="), init.index("LoadLedger()"))
+        self.assertLess(init.index("LoadLedger()"), init.index("EditorLoadTraders()"))
+        add = SERVER.split('BeginEntry("EDITOR CATALOG ADD ')[1].split('Finish("EDITOR")')[0]
+        self.assertIn("int numZones = m_LedgerZoneCount;", add)
+        self.assertLess(add.index("zoneIndex < numZones"), add.index("m_State.ZoneStocks.Insert"))
