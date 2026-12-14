@@ -86,7 +86,8 @@ class DemandStock(unittest.TestCase):
         server = (ROOT / 'DDM_Market/scripts/4_World/DDMServer.c').read_text(encoding='utf-8')
         init = server.split('void Init()', 1)[1].split('if (!LoadLedger()', 1)[0]
         checks = init.split('if (!EditorLoadInputs()', 1)[1]
-        for guard in ('!ValidDemandConfig()', '.Capacity < 1', '.Capacity > 10000',
+        for guard in ('!ValidDemandConfig()', 'configuredKey == ""', 'configuredKey.ToLower()',
+                      'configuredClasses.Contains(configuredKey)', '.Capacity < 1', '.Capacity > 10000',
                       '.InitialStock >', '.BaseBuy > 100000', '.SellPercent > 95',
                       '.BuyFloor() < 2', '.BuyCeiling()', '.MaxBuy > DDMProtocol.MAX_PRICE'):
             self.assertIn(guard, checks)

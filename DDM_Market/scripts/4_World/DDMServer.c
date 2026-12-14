@@ -261,8 +261,15 @@ class DDMServer {
     foreach (DDMZone configuredZone: m_Config.Zones) {
       if (!configuredZone || configuredZone.CapacityOverride < 0 || configuredZone.CapacityOverride > 10000 || configuredZone.InitialStockOverride < -1 || configuredZone.InitialStockOverride > 10000) { Print("[DDM] Invalid zone stock settings"); return; }
     }
+    map<string, bool> configuredClasses = new map<string, bool>();
     foreach (DDMProduct configured: m_Config.Products) {
       if (!configured) { Print("[DDM] Missing catalog entry"); return; }
+      string configuredKey = configured.ClassName;
+      configuredKey.TrimInPlace();
+      if (configuredKey == "" || configuredKey != configured.ClassName) { Print("[DDM] Invalid catalog class name"); return; }
+      configuredKey.ToLower();
+      if (configuredClasses.Contains(configuredKey)) { Print("[DDM] Duplicate catalog class"); return; }
+      configuredClasses.Insert(configuredKey, true);
       if (configured.Capacity < 1 || configured.Capacity > 10000 || configured.InitialStock < 0 || configured.InitialStock > configured.Capacity) { Print("[DDM] Invalid stock for " + configured.ClassName); return; }
       if (configured.BaseBuy < 10 || configured.BaseBuy > 100000 || configured.SellPercent < 0 || configured.SellPercent > 95) { Print("[DDM] Invalid price settings for " + configured.ClassName); return; }
       if (configured.MinBuy < 0 || configured.MinBuy > DDMProtocol.MAX_PRICE || configured.MaxBuy < 0 || configured.MaxBuy > DDMProtocol.MAX_PRICE) { Print("[DDM] Invalid price limits for " + configured.ClassName); return; }
