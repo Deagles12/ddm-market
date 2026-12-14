@@ -41,6 +41,7 @@ class DDMMenu extends UIScriptedMenu {
 	protected string m_ReceivedFilter;
 	protected string m_AttachmentClass;
 	protected int m_PreviewRefreshAt;
+	protected int m_NextCardPreview;
 	protected int m_LootConfirmUntil;
 	protected ItemBase m_LastDetailHands;
 	protected int m_LastDetailCondition = -1;
@@ -123,17 +124,10 @@ class DDMMenu extends UIScriptedMenu {
 	protected Widget m_DetailSpecs;
 	protected EntityAI m_PreviewEntity;
 	protected string m_PreviewClass;
-	protected float m_PreviewScale = 1;
-
+	// Keep the native view out of the title, side buttons and quote summary.
 	protected void FitPreview(float height) {
-		float scale = 1;
-		if (height > 0.3 && !m_TryOnMode) scale = m_PreviewScale;
-		float width = 0.86 * scale;
-		float top = 0.089 + (height - height * scale) * 0.5;
-		// Compensate for the low pivot on compact inventory views.
-		if (scale > 1.2) top -= 0.055;
-		m_Preview.SetPos((1.0 - width) * 0.5, top, false);
-		m_Preview.SetSize(width, height * scale, true);
+		m_Preview.SetPos(0.039, 0.089, false);
+		m_Preview.SetSize(0.825, height, true);
 	}
 	protected string m_SelectedClass;
 	protected EntityAI m_TryOnEntity;
@@ -353,6 +347,7 @@ class DDMMenu extends UIScriptedMenu {
 	protected void ClearAllPreviews() {
 		ClearPreview();
 		foreach (DDMCardPreview thumbnail: m_CardPreviews) ReleaseCardPreview(thumbnail);
+		m_NextCardPreview = m_CardPreviews.Count();
 		m_WeaponAttachmentSlots.Clear();
 		m_SelectedAttachments.Clear();
 		m_AttachmentClass = "";
@@ -371,15 +366,19 @@ class DDMMenu extends UIScriptedMenu {
 		ReleaseCardPreview(thumbnail);
 		thumbnail.ClassName = className;
 		thumbnail.NeedsLoad = className != "";
+		if (thumbnail.NeedsLoad && index < m_NextCardPreview) m_NextCardPreview = index;
 	}
 	protected bool SupportsItemPreview(string className) {
 		return GetGame().IsKindOf(className, "Inventory_Base") || GetGame().IsKindOf(className, "Weapon_Base");
 	}
 	protected void LoadNextCardPreview() {
-		foreach (DDMCardPreview thumbnail: m_CardPreviews) {
+		// A finished page stays idle until a changed card rewinds this cursor.
+		while (m_NextCardPreview < m_CardPreviews.Count()) {
+			DDMCardPreview thumbnail = m_CardPreviews[m_NextCardPreview];
+			m_NextCardPreview++;
 			if (!thumbnail.NeedsLoad) continue;
 			thumbnail.NeedsLoad = false;
-			if (!SupportsItemPreview(thumbnail.ClassName)) continue;
+			if (!thumbnail.PreviewWidgetRef || !SupportsItemPreview(thumbnail.ClassName)) continue;
 			thumbnail.PreviewObjectRef = CreateLocalPreview(thumbnail.ClassName);
 			if (thumbnail.PreviewObjectRef) {
 				thumbnail.PreviewWidgetRef.SetItem(thumbnail.PreviewObjectRef);
@@ -422,11 +421,9 @@ class DDMMenu extends UIScriptedMenu {
 		if (longest <= 0) previewDepth = 0.35;
 		if (GetGame().IsKindOf(className, "Weapon_Base")) previewDepth = 0.90;
 		else if (longest <= 0 && m_ConfigSlots > 0 && m_ConfigSlots <= 4) previewDepth = 0.09;
-		m_PreviewScale = 1.0;
-		if (longest > 0 && longest < 0.16) m_PreviewScale = 1.44;
-		else if (longest <= 0 && m_ConfigSlots > 0 && m_ConfigSlots <= 4) m_PreviewScale = 1.36;
-		if (className == "Compass") m_PreviewScale = 1.58;
-		if (!m_ShowStats && !(m_ShowAttachments && GetGame().IsKindOf(className, "Weapon_Base"))) FitPreview(0.38);
+		// Zoom with the camera, never by growing the widget into nearby controls.
+		if (longest > 0 && longest < 0.16) previewDepth = Math.Max(0.06, previewDepth / 1.44);
+		else if (longest <= 0 && m_ConfigSlots > 0 && m_ConfigSlots <= 4) previewDepth = Math.Max(0.06, previewDepth / 1.36);
 		m_Preview.SetModelPosition(Vector(0, 0, previewDepth));
 		m_Preview.Show(true);
 		m_PreviewClass = className;
@@ -620,9 +617,8 @@ class DDMMenu extends UIScriptedMenu {
 		if (m_SearchHadText != hasSearchText) {
 			m_SearchHadText = hasSearchText;
 			if (m_SearchHint) m_SearchHint.Show(!hasSearchText);
-
+			if (m_ClearSearch) m_ClearSearch.Show(hasSearchText);
 		}
-		if (m_ClearSearch) m_ClearSearch.Show(hasSearchText);
 		filter.ToLower();
 		if (filter.Length() > 64) {
 			int chars = Math.Min(64, filter.LengthUtf8());
@@ -1865,12 +1861,11 @@ class DDMMenu extends UIScriptedMenu {
 		if (wasTrying) { ShowPreview(className); MarkDetailDirty(); return; }
 		m_TryOnEntity = CreateLocalPreview("SurvivorM_Mirek");
 		if (!m_TryOnEntity) { ShowPreview(className); return; }
-		if (!m_TryOnEntity.GetInventory().CreateAttachment(className)) { ShowPreview(className); return; }
+		if (!m_TryOnEntity.GetInventory() || !m_TryOnEntity.GetInventory().CreateAttachment(className)) { ShowPreview(className); return; }
 		m_TryOnMode = true;
 		m_TryOnClass = className;
-		m_Preview.SetPos(0.039, 0.089);
-		m_Preview.SetSize(0.825, 0.38);
 		m_Preview.SetItem(m_TryOnEntity);
+		m_Preview.SetView(m_TryOnEntity.GetViewIndex());
 		m_Preview.SetModelPosition("0 0 1");
 		m_Preview.Show(true);
 		MarkDetailDirty();
